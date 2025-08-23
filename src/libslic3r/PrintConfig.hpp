@@ -1865,6 +1865,8 @@ PRINT_CONFIG_CLASS_DEFINE_VIRTUAL(
     ((ConfigOptionEnum<InfillPattern>, ironing_pattern))
     ((ConfigOptionInt, ironing_filament))
     ((ConfigOptionPercent, ironing_flow))
+    ((ConfigOptionFloat, ironing_retract))
+    ((ConfigOptionFloat, ironing_unretract_extra))
     ((ConfigOptionFloat, ironing_spacing))
     ((ConfigOptionFloat, ironing_inset))
     ((ConfigOptionFloat, ironing_direction))
