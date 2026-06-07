@@ -275,6 +275,8 @@ set(lisbslic3r_sources
     GCode/BeltKinematics.hpp
     GCode/MachineKinematics.cpp
     GCode/MachineKinematics.hpp
+    GCode/VolTempCompensation.cpp
+    GCode/VolTempCompensation.hpp
     GCode/ConflictChecker.cpp
     GCode/ConflictChecker.hpp
     GCode/CoolingBuffer.cpp

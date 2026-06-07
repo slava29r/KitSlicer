@@ -47,6 +47,7 @@ add_executable(${_TEST_NAME}_tests
     test_parallel_resolve.cpp
     test_printconfigcardinality.cpp
     test_preset_backup.cpp
+    test_vol_temp_compensation.cpp
     test_preset_bundle_loading.cpp
     test_preset_collection.cpp
     test_printer_asset_ref.cpp
