@@ -125,4 +125,10 @@ add_subdirectory(filament_group)
 if (UNIX AND NOT APPLE AND TARGET OrcaSlicer)
     add_subdirectory(cli)
 endif ()
+# slice_core tests require liborca_slice_core, which is only built when the GUI
+# is enabled (liborca_slice_core links libslic3r_gui transitively).
+if (SLIC3R_GUI)
+    add_subdirectory(slice_core)
+endif ()
+
 
