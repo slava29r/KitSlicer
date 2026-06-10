@@ -66,6 +66,8 @@ on:
      - 'scripts/check_macos_bundle.sh'
      - 'scripts/run_unit_tests.sh'
      - 'tests/**'
+     - 'scripts/flatpak/**'
+     - 'scripts/run_unit_tests.sh'
 
 
   schedule:
