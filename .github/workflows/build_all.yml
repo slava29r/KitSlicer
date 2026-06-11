@@ -367,7 +367,7 @@ jobs:
       # don't let a publish failure fail the run. The test jobs gate correctness.
       # Skipped when every build failed: there is nothing to publish.
       - name: Publish Test Results
-        if: ${{ hashFiles('test-results/**/*.xml') != '' }}
+        if: ${{ hashFiles('test-results/**/*.xml') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         continue-on-error: true
         uses: EnricoMi/publish-unit-test-result-action@v2
         with:
