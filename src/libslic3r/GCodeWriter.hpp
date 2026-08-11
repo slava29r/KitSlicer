@@ -123,8 +123,8 @@ public:
     // extra_retract adds a small over-extrusion to the deretract move (PETG pre-extrusion).
     // Default 0 -> byte-identical to the plain deretract.
     std::string unretract(float extra_retract = 0.f);
-    std::string emit_retract(double E, std::string comment);
-    std::string emit_unretract(double E, std::string comment);
+    std::string ironing_e_move(double dE, const std::string &comment);
+    void set_force_emit_zero_e(bool force) { m_force_emit_zero_e = force; }
     // do lift instantly
     std::string eager_lift(const LiftType type);
     // record a lift request, do realy lift in next travel
@@ -289,6 +289,20 @@ private:
     //BBS
     int             m_last_bed_temperature;
     bool            m_last_bed_temperature_reached;
+    double          m_lifted;
+
+    // BBS
+    double          m_to_lift;
+    LiftType        m_to_lift_type;
+    Vec3d           m_pos = Vec3d::Zero();
+    //BBS: this flag is used to indicate whether the m_pos is real.
+    //A example that of the first move, the m_pos is zero, but the real position of extruder doesn't
+    //Pos must be clear after the first xyz travel move
+    bool            m_is_current_pos_clear = false;
+    //BBS: x, y offset for gcode generated
+    double          m_x_offset{ 0 };
+    double          m_y_offset{ 0 };
+    bool            m_force_emit_zero_e = false;
 
     // Orca: slicing resolution in mm
     double          m_resolution = 0.01;
