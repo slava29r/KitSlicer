@@ -2244,7 +2244,9 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "range_spiral_starting_flow_ratio"
             || opt_key == "range_spiral_finishing_flow_ratio") {
             || opt_key == "ironing_retract"
-            || opt_key == "ironing_unretract_extra") {
+            || opt_key == "ironing_unretract_extra"
+            || opt_key == "support_ironing_retract"
+            || opt_key == "support_ironing_unretract_extra") {
             invalidated |= m_print->invalidate_step(psGCodeExport);
         } else if (opt_key == "brim_filament_id") {
             // The belt brim is built with the supports and takes its line width from the brim filament's nozzle.

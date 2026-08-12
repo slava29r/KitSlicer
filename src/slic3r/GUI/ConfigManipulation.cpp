@@ -1243,6 +1243,10 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     bool has_support_ironing = can_ironing_support && config->opt_bool("support_ironing");
     for (auto el : {"support_ironing_pattern", "support_ironing_flow", "support_ironing_spacing", "support_ironing_filament" })
         toggle_line(el, has_support_ironing, -1, _L("Enable support ironing with a raft or top support interface layers to show this setting."));
+    for (auto el : {"support_ironing_pattern", "support_ironing_flow", "support_ironing_spacing" })
+        toggle_line(el, has_support_ironing);
+    for (auto el : {"support_ironing_retract", "support_ironing_unretract_extra"})
+        toggle_line(el, has_support_ironing && config->opt<ConfigOptionPercent>("support_ironing_flow")->value == 0);
     // Orca: Force solid support interface when using support ironing
     toggle_field("support_interface_spacing", have_support_material && have_support_interface && !has_support_ironing, -1,
                  !have_support_material ? support_reason :

@@ -1307,6 +1307,8 @@ static std::vector<std::string> s_Preset_print_options{
     "support_ironing",
     "support_ironing_pattern",
     "support_ironing_flow",
+    "support_ironing_retract",
+    "support_ironing_unretract_extra",
     "support_ironing_spacing",
     "support_ironing_filament",
     "max_travel_detour_distance",
