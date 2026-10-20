@@ -1,5 +1,6 @@
 #include "ExPolygon.hpp"
 #include "ExtrusionEntity.hpp"
+#include "ExtrusionEntityCollection.hpp"
 #include "Config.hpp"
 #include "Exception.hpp"
 #include "Line.hpp"
@@ -15,6 +16,8 @@
 #include "ClipperUtils.hpp"
 #include "ConnectedBodies.hpp"
 #include "Geometry.hpp"
+#include "GCode/PurgeIntoInnerWalls.hpp"
+#include "GCode/ToolOrdering.hpp"
 #include "I18N.hpp"
 #include "Layer.hpp"
 #include "MutablePolygon.hpp"
@@ -192,6 +195,8 @@ PrintBase::ApplyStatus PrintObject::set_instances(PrintInstances &&instances)
         if ((support_follows_instances && this->invalidate_step(posSupportMaterial)) ||
             m_print->invalidate_steps({ psSkirtBrim, psGCodeExport }) ||
             (! equal_length && m_print->invalidate_step(psWipeTower)))
+            status = PrintBase::APPLY_STATUS_INVALIDATED;
+        if (!equal_length && m_print->config().purge_into_inner_walls && this->invalidate_step(posPerimeters))
             status = PrintBase::APPLY_STATUS_INVALIDATED;
         m_instances = std::move(instances);
 	    for (PrintInstance &i : m_instances)
@@ -650,6 +655,176 @@ void PrintObject::make_perimeters()
     BOOST_LOG_TRIVIAL(debug) << "Generating perimeters in parallel - end";
 
     this->apply_fine_layers();
+    const PrintConfig &purge_cfg = m_print->config();
+    if (purge_cfg.purge_into_inner_walls.getBool() && !purge_cfg.spiral_mode.getBool()
+        && purge_cfg.print_sequence != PrintSequence::ByObject && !m_layers.empty()) {
+        size_t num_instances = std::max<size_t>(this->instances().size(), 1);
+        for (const PrintObject *object : m_print->objects()) {
+            if (object->get_shared_object() == this)
+                num_instances += std::max<size_t>(object->instances().size(), 1);
+        }
+        {
+            const float num_copies = float(num_instances);
+
+            auto layer_filament_sequence = [](const Layer *layer) {
+                std::vector<unsigned int> filaments;
+                if (layer == nullptr)
+                    return filaments;
+                const auto add_filament = [&filaments](int filament_id) {
+                    if (filament_id <= 0)
+                        return;
+                    const auto filament = (unsigned int) (filament_id - 1);
+                    if (std::find(filaments.begin(), filaments.end(), filament) == filaments.end())
+                        filaments.emplace_back(filament);
+                };
+                for (const LayerRegion *layerm : layer->regions()) {
+                    if (layerm->slices.empty())
+                        continue;
+                    const PrintRegionConfig &rcfg = layerm->region().config();
+                    if (rcfg.is_infill_first.value) {
+                        add_filament(rcfg.sparse_infill_filament_id.value);
+                        add_filament(rcfg.internal_solid_filament_id.value);
+                    }
+                    add_filament(rcfg.outer_wall_filament_id.value);
+                    if (rcfg.wall_loops.value > 1)
+                        add_filament(rcfg.inner_wall_filament_id.value);
+                    if (!rcfg.is_infill_first.value) {
+                        add_filament(rcfg.sparse_infill_filament_id.value);
+                        add_filament(rcfg.internal_solid_filament_id.value);
+                    }
+                    add_filament(rcfg.top_surface_filament_id.value);
+                    add_filament(rcfg.bottom_surface_filament_id.value);
+                }
+                return filaments;
+            };
+
+            auto is_shell_region = [this](size_t layer_idx, const LayerRegion *layerm) {
+                const PrintRegionConfig &config = layerm->region().config();
+                return PurgeIntoInnerWalls::in_top_or_bottom_shell(layer_idx, m_layers.size(),
+                                                                    config.top_shell_layers.value,
+                                                                    config.bottom_shell_layers.value);
+            };
+            auto layer_is_shell = [this, &is_shell_region](size_t layer_idx) {
+                const auto &regions = m_layers[layer_idx]->regions();
+                return std::all_of(regions.begin(), regions.end(),
+                                   [&](const LayerRegion *layerm) { return is_shell_region(layer_idx, layerm); });
+            };
+
+            std::vector<float> demand(m_layers.size(), 0.f);
+            {
+                const auto &objects = m_print->objects();
+                const bool this_preferred = this->config().purge_into_inner_walls_preferred.getBool();
+                int prev_filament = -1;
+                for (size_t layer_idx = 0; layer_idx < m_layers.size(); ++layer_idx) {
+                    const coordf_t z = m_layers[layer_idx]->print_z;
+                    float layer_demand = 0.f;
+                    std::set<const PrintObject *> generators, preferred_generators;
+                    for (const PrintObject *object : objects) {
+                        const Layer *layer = object->get_layer_at_printz(z, EPSILON);
+                        if (layer == nullptr)
+                            continue;
+                        const PrintObject *generator = object->get_shared_object() != nullptr
+                            ? object->get_shared_object() : object;
+                        generators.insert(generator);
+                        if (object->config().purge_into_inner_walls_preferred.getBool())
+                            preferred_generators.insert(generator);
+                        if (generator == object)
+                        PurgeIntoInnerWalls::for_each_toolchange(layer_filament_sequence(layer), prev_filament,
+                            [&](unsigned int from, unsigned int to) {
+                                if (!WipingExtrusions::can_purge(purge_cfg, from, to))
+                                    return;
+                                const float volume = std::max(
+                                    estimate_flush_volume(purge_cfg, from, to),
+                                    estimate_flush_volume(purge_cfg, to, from));
+                                layer_demand += volume;
+                            });
+                    }
+                    const bool   this_grows   = preferred_generators.empty() || this_preferred;
+                    const size_t target_count = preferred_generators.empty()
+                        ? generators.size() : preferred_generators.size();
+                    if (this_grows && target_count > 0)
+                        demand[layer_idx] = layer_demand / float(target_count);
+                }
+            }
+            for (size_t layer_idx = 0; layer_idx < m_layers.size(); ++layer_idx)
+                if (layer_is_shell(layer_idx))
+                    demand[layer_idx] = 0.f;
+
+            std::vector<int>   extra_loops(m_layers.size(), 0), applied_loops(m_layers.size(), 0);
+            std::vector<float> measured(m_layers.size(), 0.f);
+            auto measure_layer = [this, num_copies, &is_shell_region](size_t layer_idx) {
+                float volume = 0.f;
+                for (const auto &candidate : m_layers[layer_idx]->purge_inner_walls()) {
+                    if (is_shell_region(layer_idx, candidate.region))
+                        continue;
+                    volume += float(candidate.wall.collection->total_volume()) * num_copies;
+                }
+                return volume;
+            };
+            for (size_t layer_idx = 0; layer_idx < m_layers.size(); ++layer_idx)
+                measured[layer_idx] = measure_layer(layer_idx);
+
+            for (int cycle = 0; cycle < 4; ++cycle) {
+                bool changed = false;
+                for (size_t layer_idx = 0; layer_idx < m_layers.size(); ++layer_idx) {
+                    if (demand[layer_idx] <= 0.f || measured[layer_idx] >= demand[layer_idx])
+                        continue;
+                    const float      cap = (demand[layer_idx] - measured[layer_idx]) / num_copies;
+                    std::vector<float> cumulative;
+                    for (const LayerRegion *layerm : m_layers[layer_idx]->regions()) {
+                        if (is_shell_region(layer_idx, layerm))
+                            continue;
+                        std::vector<float> region_cumulative = layerm->purge_extra_loop_cumulative_volumes(applied_loops[layer_idx], cap);
+                        if (cumulative.size() < region_cumulative.size())
+                            cumulative.resize(region_cumulative.size(), cumulative.empty() ? 0.f : cumulative.back());
+                        for (size_t i = 0; i < region_cumulative.size(); ++i)
+                            cumulative[i] += region_cumulative[i] * num_copies;
+                        const float region_total = (region_cumulative.empty() ? 0.f : region_cumulative.back()) * num_copies;
+                        for (size_t i = region_cumulative.size(); i < cumulative.size(); ++i)
+                            cumulative[i] += region_total;
+                    }
+                    int add_loops = 0;
+                    while (add_loops < (int) cumulative.size() && measured[layer_idx] + cumulative[(size_t) add_loops] < demand[layer_idx])
+                        ++add_loops;
+                    if (add_loops < (int) cumulative.size())
+                        ++add_loops;
+                    if (add_loops > 0) {
+                        extra_loops[layer_idx] += add_loops;
+                        changed = true;
+                    }
+                }
+                for (size_t layer_idx = m_layers.size() - 1; layer_idx-- > 0;) {
+                    if (layer_is_shell(layer_idx))
+                        continue;
+                    const int needed = PurgeIntoInnerWalls::tapered_rings(extra_loops[layer_idx + 1], 1);
+                    if (extra_loops[layer_idx] < needed) {
+                        extra_loops[layer_idx] = needed;
+                        changed = true;
+                    }
+                }
+                if (!changed)
+                    break;
+                tbb::parallel_for(
+                    tbb::blocked_range<size_t>(0, m_layers.size()),
+                    [this, &extra_loops, &applied_loops, &is_shell_region](const tbb::blocked_range<size_t> &range) {
+                        for (size_t layer_idx = range.begin(); layer_idx < range.end(); ++layer_idx) {
+                            const int delta = extra_loops[layer_idx] - applied_loops[layer_idx];
+                            if (delta <= 0)
+                                continue;
+                            m_print->throw_if_canceled();
+                            for (LayerRegion *layerm : m_layers[layer_idx]->regions())
+                                if (!is_shell_region(layer_idx, layerm))
+                                    layerm->apply_purge_extra_perimeters(delta);
+                            m_layers[layer_idx]->make_perimeters();
+                            applied_loops[layer_idx] = extra_loops[layer_idx];
+                        }
+                    });
+                m_print->throw_if_canceled();
+                for (size_t layer_idx = 0; layer_idx < m_layers.size(); ++layer_idx)
+                    measured[layer_idx] = measure_layer(layer_idx);
+            }
+        }
+    }
 
     this->set_done(posPerimeters);
 }
@@ -1597,6 +1772,11 @@ bool PrintObject::invalidate_state_by_config_options(
     std::vector<PrintObjectStep> steps;
     bool invalidated = false;
     for (const t_config_option_key &opt_key : opt_keys) {
+        if (m_print->config().purge_into_inner_walls &&
+            (opt_key == "sparse_infill_filament_id" || opt_key == "internal_solid_filament_id" ||
+             opt_key == "top_surface_filament_id" || opt_key == "bottom_surface_filament_id"))
+            steps.emplace_back(posPerimeters);
+
         if (   opt_key == "brim_width"
             || opt_key == "leading_brim_length"
             || opt_key == "extra_brim_width"
@@ -2063,6 +2243,13 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "belt_purge_tower_object") {
             invalidated |= m_print->invalidate_step(psWipeTower);
             invalidated |= m_print->invalidate_step(psGCodeExport);
+        } else if (opt_key == "purge_into_inner_walls_preferred") {
+            for (PrintObject *object : m_print->objects())
+                if (object != this)
+                    invalidated |= object->invalidate_step(posPerimeters);
+            steps.emplace_back(posPerimeters);
+            invalidated |= m_print->invalidate_step(psWipeTower);
+            invalidated |= m_print->invalidate_step(psGCodeExport);
         } else if (opt_key == "support_remaining_areas_after_wave_overhangs") {
             steps.emplace_back(posPerimeters);
             steps.emplace_back(posPrepareInfill);
@@ -2072,6 +2259,13 @@ bool PrintObject::invalidate_state_by_config_options(
             // invalidate_all_steps() path (stability + correct invalidation scope).
             steps.emplace_back(posPerimeters);
             steps.emplace_back(posPrepareInfill);
+        } else if (opt_key == "purge_into_inner_walls_preferred") {
+            for (PrintObject *object : m_print->objects())
+                if (object != this)
+                    invalidated |= object->invalidate_step(posPerimeters);
+            steps.emplace_back(posPerimeters);
+            invalidated |= m_print->invalidate_step(psWipeTower);
+            invalidated |= m_print->invalidate_step(psGCodeExport);
         } else {
             // for legacy, if we can't handle this option let's invalidate all steps
             this->invalidate_all_steps();
@@ -2094,7 +2288,10 @@ bool PrintObject::supports_depend_on_walls() const
 
 bool PrintObject::invalidate_step(PrintObjectStep step)
 {
-	bool invalidated = Inherited::invalidate_step(step);
+    bool invalidated = false;
+    if (step == posSlice || step == posPerimeters)
+        invalidated = m_print->invalidate_purge_wall_demand();
+    invalidated |= Inherited::invalidate_step(step);
 
     // propagate to dependent steps
     if (step == posPerimeters) {
@@ -2142,10 +2339,11 @@ bool PrintObject::invalidate_step(PrintObjectStep step)
 
 bool PrintObject::invalidate_all_steps()
 {
+    const bool purge_invalidated = m_print->invalidate_purge_wall_demand();
 	// First call the "invalidate" functions, which may cancel background processing.
     const bool inherited_invalidated = Inherited::invalidate_all_steps();
     const bool print_invalidated     = m_print->invalidate_all_steps();
-    bool result = inherited_invalidated || print_invalidated;
+    bool result = purge_invalidated || inherited_invalidated || print_invalidated;
 	// Then reset some of the depending values.
 	m_slicing_params.valid = false;
 	m_belt_floor_z_shift_cache_valid = false;
@@ -2606,12 +2804,8 @@ void PrintObject::detect_surfaces_type()
 	        	m_layers[i]->m_regions[region_id]->slices.set_type(stInternal);
         }
         
-        // ==================================================================================================
-        // === ORCA: Create a SECOND bridge layer above the first bridge layer. =============================
-        // === ORCA: Surface is flagged as a new surface type called stInternalAfterExternalBridge ==================
-        // === Algorithm only considers stInternal surfaces for re-classification, leaving stTop unaffected =
-        // ==================================================================================================
-        // Only iterate to the second-to-last layer, since we look at layer i+1.
+        // ===========================================================================================        // === ORCA: Create a SECOND bridge layer above the first bridge layer. ======================        // === ORCA: Surface is flagged as a new surface type called stInternalAfterExternalBridge ===========        // === Algorithm only considers stInternal surfaces for re-classification, leaving stTop unaffected =
+        // ===========================================================================================        // Only iterate to the second-to-last layer, since we look at layer i+1.
         if( (this->config().enable_extra_bridge_layer.value == eblApplyToAll) || (this->config().enable_extra_bridge_layer.value == eblExternalBridgeOnly)){
             const size_t last = (m_layers.empty() ? 0 : m_layers.size() - 1);
 
@@ -2753,18 +2947,10 @@ void PrintObject::detect_surfaces_type()
             }
             );
         }
-        // ==============================================================================================================
-        // === ORCA: End of second external bridge layer changes  =======================================================
-        // ==============================================================================================================
-        
+        // =======================================================================================================        // === ORCA: End of second external bridge layer changes  ================================================        // =======================================================================================================        
     }); // for each this->print->region_count
 
-    // ==============================================================================================================
-    // === ORCA: Interim workaround - for now the new stInternalAfterExternalBridge surfaace is re-classified  ==============
-    // === back to a bottom bridge. As a starting point, this improves bridging reliability as it extrudes ==========
-    // === two external bridge layers. However, TODO: Implement a new surface type throughout the codebase ==========
-    // ==============================================================================================================
-    // Once all the regions have their second bridge layer, and before their slices are trimmed into fill surfaces below.
+    // =======================================================================================================    // === ORCA: Interim workaround - for now the new stInternalAfterExternalBridge surfaace is re-classified  =======    // === back to a bottom bridge. As a starting point, this improves bridging reliability as it extrudes ===    // === two external bridge layers. However, TODO: Implement a new surface type throughout the codebase ===    // =======================================================================================================    // Once all the regions have their second bridge layer, and before their slices are trimmed into fill surfaces below.
     if ((this->config().enable_extra_bridge_layer.value == eblApplyToAll) || (this->config().enable_extra_bridge_layer.value == eblExternalBridgeOnly)) {
         tbb::parallel_for(tbb::blocked_range<size_t>(0, m_layers.size()), [this](const tbb::blocked_range<size_t> &range) {
             for (size_t idx_layer = range.begin(); idx_layer < range.end(); ++idx_layer)
@@ -2776,8 +2962,7 @@ void PrintObject::detect_surfaces_type()
         m_print->throw_if_canceled();
     }
 
-    // === ORCA: Wave-overhang shadow computation ===============================================
-    {
+    // === ORCA: Wave-overhang shadow computation ========================================    {
         bool any_wave = false;
         int  max_floor_layers = 0;
         int  max_bottom_shell_layers = 0;
@@ -2820,8 +3005,7 @@ void PrintObject::detect_surfaces_type()
             m_print->throw_if_canceled();
         }
     }
-    // === ORCA: End of wave-overhang shadow computation ========================================
-
+    // === ORCA: End of wave-overhang shadow computation =================================
     tbb::parallel_for(size_t(0), this->num_printing_regions(), [&](size_t region_id) {
         BOOST_LOG_TRIVIAL(debug) << "Detecting solid surfaces for region " << region_id << " - clipping in parallel - start";
         // Fill in layerm->fill_surfaces by trimming the layerm->slices by the cummulative layerm->fill_surfaces.
@@ -2845,8 +3029,7 @@ void PrintObject::detect_surfaces_type()
     m_typed_slices = true;
 }
 
-// === ORCA: Authoritative wave-overhang floor-layer pass =======================================
-void PrintObject::apply_wave_overhang_floor_layer_authority()
+// === ORCA: Authoritative wave-overhang floor-layer pass ================================void PrintObject::apply_wave_overhang_floor_layer_authority()
 {
     bool any_wave = false;
     for (size_t region_id = 0; region_id < this->num_printing_regions(); ++ region_id)
@@ -2922,8 +3105,7 @@ void PrintObject::apply_wave_overhang_floor_layer_authority()
     }
 }
 
-// === ORCA: Wave-overhang bridge suppression ====================================================
-void PrintObject::apply_wave_overhang_bridge_suppression()
+// === ORCA: Wave-overhang bridge suppression =============================================void PrintObject::apply_wave_overhang_bridge_suppression()
 {
     bool any = false;
     for (size_t region_id = 0; region_id < this->num_printing_regions(); ++ region_id) {
@@ -4779,10 +4961,7 @@ void PrintObject::bridge_over_infill()
         }
     });
     
-    // ======================================================================================================================================
-    // === ORCA: Create a second internal bridge layer above the first bridge layer. ========================================================
-    // ======================================================================================================================================
-    if ( this->m_config.enable_extra_bridge_layer == eblApplyToAll || this->m_config.enable_extra_bridge_layer == eblInternalBridgeOnly) {
+    // ===============================================================================================================================    // === ORCA: Create a second internal bridge layer above the first bridge layer. =================================================    // ===============================================================================================================================    if ( this->m_config.enable_extra_bridge_layer == eblApplyToAll || this->m_config.enable_extra_bridge_layer == eblInternalBridgeOnly) {
         // ORCA: Two-phase to eliminate the same data race as the external-bridge
         // pass in detect_surfaces_type().
         //
@@ -4929,12 +5108,7 @@ void PrintObject::bridge_over_infill()
             }
         }); // end parallel_for
         
-        // =================================================================================================================
-        // === ORCA: Interim workaround - for now the new stSecondInternalBridge surfaces are re-classified  ===============
-        // === back to an internal bridge. As a starting point, this improves bridging reliability as it extrudes ==========
-        // === two external bridge layers. However, TODO: Implement a new surface type throughout the codebase =============
-        // =================================================================================================================
-        for (size_t lidx = 0; lidx < this->layers().size(); ++lidx) {
+        // ==========================================================================================================        // === ORCA: Interim workaround - for now the new stSecondInternalBridge surfaces are re-classified  ========        // === back to an internal bridge. As a starting point, this improves bridging reliability as it extrudes ===        // === two external bridge layers. However, TODO: Implement a new surface type throughout the codebase ======        // ==========================================================================================================        for (size_t lidx = 0; lidx < this->layers().size(); ++lidx) {
             Layer* layer = this->get_layer(lidx);
             for (LayerRegion* region : layer->regions()) {
                 for (Surface &surf : region->fill_surfaces.surfaces) {
@@ -4945,10 +5119,7 @@ void PrintObject::bridge_over_infill()
             }
         }
     }
-    // ===========================================================================================
-    // === ORCA: End of second bridging pass =====================================================
-    // ===========================================================================================
-
+    // ====================================================================================    // === ORCA: End of second bridging pass ==============================================    // ====================================================================================
     BOOST_LOG_TRIVIAL(info) << "Bridge over infill - End" << log_memory_info();
 
 } // void PrintObject::bridge_over_infill()
