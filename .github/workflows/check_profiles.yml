@@ -95,12 +95,26 @@ jobs:
           git archive v2.4.2 resources/profiles | tar -x -C "$base"
           python3 ./scripts/orca_profile_tool.py legacy-compat --base "$base/resources/profiles" --check 2>&1 | tee ${{ runner.temp }}/legacy_compat.log
 
+      # The nightly validator cannot load or slice settings introduced by a PR.
+      # Engine PRs run all binary-backed profile checks in Build all with their own
+      # validator; static profile, version and legacy-map checks still run here.
+      - name: Detect engine changes
+        id: engine_changes
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          base=${{ github.event.pull_request.base.sha }}
+          git fetch --no-tags --depth=1 origin "$base"
+          if ! git diff --quiet "$base" HEAD -- src/; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::This PR changes src/, so Build all's Slice check validates system profiles, slicing, filament subtypes and custom presets with the PR-built validator."
+          fi
       # download
       # The nightly-builds tag moves only after the validator is uploaded, so reading it first gives a
       # commit no newer than the validator. A run in the seconds between the upload and the tag, or
       # after a failed tag push, can still get a validator newer than the tag.
       - name: Download
         id: download
+        if: ${{ steps.engine_changes.outputs.changed != 'true' }}
         working-directory: ${{ github.workspace }}
         run: |
           echo "commit=$(git ls-remote https://github.com/OrcaSlicer/OrcaSlicer 'refs/tags/nightly-builds^{}' | cut -f1)" >> "$GITHUB_OUTPUT"
@@ -109,6 +123,7 @@ jobs:
 
       # Validate all system profiles.
       - name: validate system profiles
+        if: ${{ steps.engine_changes.outputs.changed != 'true' }}
         id: validate_system
         continue-on-error: true
         run: |
@@ -156,6 +171,7 @@ jobs:
       # All vendors' filament_id collisions were fixed, so the duplicate-filament-subtype
       # check runs tree-wide.
       - name: validate filament subtype check
+        if: ${{ steps.engine_changes.outputs.changed != 'true' }}
         id: validate_filament_subtypes
         continue-on-error: true
         run: |
@@ -164,6 +180,7 @@ jobs:
           exit ${PIPESTATUS[0]}
 
       - name: validate custom presets
+        if: ${{ steps.engine_changes.outputs.changed != 'true' }}
         id: validate_custom
         continue-on-error: true
         working-directory: ${{ github.workspace }}
