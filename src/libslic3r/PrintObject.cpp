@@ -573,6 +573,8 @@ void PrintObject::make_perimeters()
         layer->wave_overhang_covered_polygons.clear();
     }
 
+    this->compute_adaptive_merge_groups();
+
     // compare each layer to the one below, and mark those slices needing
     // one additional inner perimeter, like the top of domed objects-
 
@@ -1102,6 +1104,8 @@ void PrintObject::prepare_infill()
     this->combine_infill();
     m_print->throw_if_canceled();
 
+    this->combine_adaptive_infill();
+    m_print->throw_if_canceled();
 #ifdef SLIC3R_DEBUG_SLICE_PROCESSING
     for (size_t region_id = 0; region_id < this->num_printing_regions(); ++ region_id) {
         for (const Layer *layer : m_layers) {
@@ -1877,6 +1881,7 @@ bool PrintObject::invalidate_state_by_config_options(
             steps.emplace_back(posPerimeters);
         } else if (
                opt_key == "layer_height"
+            || opt_key == "extruder_layer_height"
             || opt_key == "mmu_segmented_region_max_width"
             || opt_key == "mmu_segmented_region_interlocking_depth"
             || opt_key == "raft_layers"
@@ -3350,8 +3355,24 @@ struct EffectiveShellParameters
     double bottom_thickness;
 };
 
+// Shell counts refer to deposited layers, while shell discovery operates on the fine grid.
+static int shell_layers_on_grid(const PrintObject &object, const PrintRegionConfig &config, bool top)
+{
+    const int layers = top ? config.top_shell_layers.value : config.bottom_shell_layers.value;
+    if (layers <= 0 || !has_extruder_layer_heights(object))
+        return layers;
+    const unsigned int filament = top ? config.top_surface_filament_id.value : config.bottom_surface_filament_id.value;
+    const double height = extruder_layer_height_for_filament(object.print()->config(), filament, object.config().layer_height.value);
+    const double grid = object.slicing_parameters().layer_height;
+    return top ? int(std::ceil(layers * height / grid - EPSILON)) :
+                 1 + int(std::ceil((layers - 1) * height / grid - EPSILON));
+}
+
 static EffectiveShellParameters effective_shell_parameters(const PrintObject &object, const PrintRegionConfig &config)
 {
+    if (has_extruder_layer_heights(object))
+        return EffectiveShellParameters { shell_layers_on_grid(object, config, true), config.top_shell_thickness.value,
+                                         shell_layers_on_grid(object, config, false), config.bottom_shell_thickness.value };
     EffectiveShellParameters out { config.top_shell_layers.value, config.top_shell_thickness.value,
                                    config.bottom_shell_layers.value, config.bottom_shell_thickness.value };
     const DynamicPrintConfig &full_config = object.print()->full_print_config();
@@ -3558,21 +3579,6 @@ void PrintObject::discover_vertical_shells()
                                     combine_holes(cache_top_botom_regions[i].holes);
     	                }
     	                if (int n_bottom_layers = eff_shell.bottom_layers; n_bottom_layers > 0) {
-                            // Gather bottom regions projected to this layer.
-                            coordf_t bottom_z = layer->bottom_z();
-                            int i = int(idx_layer) - 1;
-                            int ibottom = int(idx_layer) - n_bottom_layers;
-                            bool at_least_one_bottom_projected = false;
-                            // Above a spiral-vase band the transition layer can sit exactly at ibottom,
-                            // which the default i > ibottom loop skips; extend the range only there.
-                            bool extend_bottom_range_to_ibottom = false;
-                            if (!spiral_mode && any_spiral_mode) {
-                                int  layers_since_spiral = 0;
-                                bool found_spiral_below  = false;
-                                for (int li = int(idx_layer) - 1; li >= 0 && layers_since_spiral <= n_bottom_layers; ++layers_since_spiral, --li) {
-                                    if (m_layers[li]->any_spiral_vase_active()) {
-                                        found_spiral_below = true;
-                                        break;
                                     }
                                 }
                                 if (found_spiral_below && layers_since_spiral > 0 && layers_since_spiral <= n_bottom_layers)
@@ -5424,9 +5430,10 @@ void PrintObject::update_slicing_parameters()
               object_height = hr.object_height / shrinkage_compensation.z();
               belt_floor    = hr.floor_params;
           }
+          const auto layer_filaments = this->print()->layer_height_filaments();
           m_slicing_params = SlicingParameters::create_from_config(pcfg, m_config, object_height,
-                                                                   this->object_extruders(), shrinkage_compensation,
-                                                                   layer_grid_subdivision(this->print()->full_print_config()));
+                                                                    this->object_extruders(), shrinkage_compensation,
+                                                                    layer_grid_subdivision(this->print()->full_print_config()), 1, &layer_filaments);
           // Populate belt floor parameters into slicing params for support clipping.
           m_slicing_params.belt_floor_shear_factor = belt_floor.shear_factor;
           m_slicing_params.belt_floor_from_axis    = belt_floor.from_axis;

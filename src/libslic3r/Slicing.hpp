@@ -42,7 +42,10 @@ struct SlicingParameters
          // layer_grid_subdivision(full_print_config). 1 keeps slicing unchanged.
          int                              layer_grid_subdivision = 1,
          // Grid steps stacked into one sliced layer. 1 unless a plate is sliced straight at one band height.
-         int                              layer_grid_multiplier = 1);
+         int                              layer_grid_multiplier = 1,
+         const std::vector<unsigned int> *print_filaments = nullptr);
+
+    bool use_extruder_layer_heights = false;
 
     // Has any raft layers?
     bool        has_raft() const { return raft_layers() > 0; }

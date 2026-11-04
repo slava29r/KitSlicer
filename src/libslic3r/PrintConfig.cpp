@@ -196,7 +196,11 @@ double nozzle_diameter_for_filament(const PrintConfig& config, int filament_id, 
         if (const double diameter = chosen_nozzle_diameter(config.filament_diameter_map.values, size_t(filament_id - 1)); diameter > 0.)
             return diameter;
     int extruder = filament_id;
-    if (assigns_tools && config.nozzle_diameter.size() > 1 &&
+    const bool explicit_layer_heights = std::any_of(config.extruder_layer_height.values.begin(), config.extruder_layer_height.values.end(),
+                                                    [](double height) { return height > 0.; });
+    const bool manual_layers = explicit_layer_heights &&
+        (config.filament_map_mode == fmmManual || config.filament_map_mode == fmmNozzleManual);
+    if ((assigns_tools || manual_layers) && config.nozzle_diameter.size() > 1 &&
         filament_id >= 1 && static_cast<size_t>(filament_id - 1) < config.filament_map.size())
         extruder = starting_extruder_for_filament(config, filament_id);
     return config.nozzle_diameter.get_at(extruder - 1);
@@ -1762,6 +1766,15 @@ void PrintConfigDef::init_common_params()
     def->sidetext = L("mm");	// millimeters, CIS languages need translation
     def->min = 0;
     def->set_default_value(new ConfigOptionFloat(INITIAL_LAYER_HEIGHT));
+
+    def = this->add("extruder_layer_height", coFloats);
+    def->label = L("Extruder layer height");
+    def->category = L("Quality");
+    def->tooltip = L("Layer height for each physical extruder. Zero uses the normal layer height. Filaments use the height of their assigned extruder. The first layer uses the initial layer height.");
+    def->sidetext = L("mm");
+    def->min = 0;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloats{0.});
 
     def = this->add("printable_height", coFloat);
     def->label = L("Printable height");

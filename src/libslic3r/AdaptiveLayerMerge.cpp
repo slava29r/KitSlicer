@@ -1,3 +1,4 @@
+// Adapted from BambuStudio, AGPL-3.0, commit 56a57d00a591360cf41bf21383915ee5bf357be5.
 #include "AdaptiveLayerMerge.hpp"
 
 #include "ClipperUtils.hpp"
@@ -5,6 +6,8 @@
 #include "Layer.hpp"
 #include "Polygon.hpp"
 #include "PrintConfig.hpp"
+#include "Print.hpp"
+#include "Slicing.hpp"
 #include "Surface.hpp"
 #include "libslic3r.h"
 
@@ -13,10 +16,145 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <utility>
 #include <vector>
 
 namespace Slic3r {
+
+static size_t layer_height_extruder(const PrintConfig &config, unsigned int filament)
+{
+    const size_t index = filament > 0 ? filament - 1 : 0;
+    if ((config.filament_map_mode == fmmManual || config.filament_map_mode == fmmNozzleManual) &&
+        index < config.filament_map.size()) {
+        const int mapped = config.filament_map.get_at(index);
+        if (mapped > 0 && size_t(mapped) <= config.nozzle_diameter.size())
+            return size_t(mapped - 1);
+    }
+    return config.nozzle_diameter.size() == 1 ? 0 : index;
+}
+
+void ExtruderLayerHeightRemapper::reset(const std::vector<double> &diameters, const std::vector<double> &heights)
+{
+    m_diameters = diameters;
+    m_last_diameters = diameters;
+    m_heights = heights;
+}
+
+std::vector<double> ExtruderLayerHeightRemapper::remap(const std::vector<double> &diameters,
+                                                     const std::vector<double> &heights)
+{
+    if (m_diameters.size() != diameters.size() || heights.empty()) {
+        reset(diameters, heights);
+        return heights;
+    }
+    if (m_heights != heights) {
+        // A process edit establishes a new association with the last observed layout.
+        m_diameters = m_last_diameters;
+        m_heights = heights;
+    }
+    m_last_diameters = diameters;
+    const size_t count = diameters.size();
+    std::vector<size_t> source(count, count);
+    std::vector<bool> used(count, false);
+    const auto matches = [&](size_t old_slot, size_t new_slot) {
+        return std::isfinite(m_diameters[old_slot]) && std::isfinite(diameters[new_slot]) &&
+               m_diameters[old_slot] > 0. && diameters[new_slot] > 0. &&
+               std::abs(m_diameters[old_slot] - diameters[new_slot]) < 1e-3;
+    };
+    // Preserve distinct heights of equal-size tools that did not move.
+    for (size_t slot = 0; slot < count; ++slot)
+        if (matches(slot, slot)) {
+            source[slot] = slot;
+            used[slot] = true;
+        }
+    for (size_t slot = 0; slot < count; ++slot) {
+        if (source[slot] != count)
+            continue;
+        for (size_t old_slot = 0; old_slot < count; ++old_slot)
+            if (!used[old_slot] && matches(old_slot, slot)) {
+                source[slot] = old_slot;
+                used[old_slot] = true;
+                break;
+            }
+        if (source[slot] == count)
+            return heights; // A partial manual swap or a different installed set; do not guess heights.
+    }
+    const auto height_at = [&](size_t slot) { return heights[slot < heights.size() ? slot : 0]; };
+    std::vector<double> mapped = heights;
+    mapped.resize(std::max(count, heights.size()), heights.front());
+    bool changed = false;
+    for (size_t slot = 0; slot < count; ++slot) {
+        mapped[slot] = height_at(source[slot]);
+        changed |= mapped[slot] != height_at(slot);
+    }
+    // Preserve compact/broadcast vectors, including the disabled {0} default, when unchanged.
+    if (!changed)
+        mapped = heights;
+    reset(diameters, mapped);
+    return mapped;
+}
+
+bool has_extruder_layer_heights(const PrintConfig &config)
+{
+    return std::any_of(config.extruder_layer_height.values.begin(), config.extruder_layer_height.values.end(),
+                       [](double height) { return height > 0.; });
+}
+
+bool has_extruder_layer_heights(const PrintConfig &config, const std::vector<unsigned int> &used_filaments)
+{
+    return std::any_of(used_filaments.begin(), used_filaments.end(), [&](unsigned int filament) {
+        return !config.extruder_layer_height.values.empty() &&
+               config.extruder_layer_height.get_at(layer_height_extruder(config, filament + 1)) > 0.;
+    });
+}
+
+bool has_extruder_layer_heights(const PrintObject &object)
+{
+    return object.slicing_parameters().use_extruder_layer_heights;
+}
+
+bool independent_support_layers(const PrintConfig &config, const SlicingParameters &params)
+{
+    return config.independent_support_layer_height.value || params.use_extruder_layer_heights;
+}
+
+double extruder_layer_height_for_filament(const PrintConfig &config, unsigned int filament, double fallback)
+{
+    const size_t extruder = layer_height_extruder(config, filament);
+    const auto &heights = config.extruder_layer_height.values;
+    const double height = heights.empty() ? 0. : config.extruder_layer_height.get_at(extruder);
+    return height == 0. ? fallback : height;
+}
+
+double extruder_layer_height_grid(const PrintConfig &config, double fallback, const std::vector<unsigned int> &used_filaments)
+{
+    if (!has_extruder_layer_heights(config, used_filaments))
+        return fallback;
+    // All objects share a micrometre grid, but only tools used by this print contribute to it.
+    long long step = 0;
+    for (unsigned int filament : used_filaments) {
+        const double height = extruder_layer_height_for_filament(config, filament + 1, fallback);
+        if (!std::isfinite(height) || height <= 0. || height > 1000.)
+            return fallback;
+        step = std::gcd(step, std::llround(height * 1000.));
+    }
+    return double(step) / 1000.;
+}
+
+std::vector<double> extruder_support_layer_steps(double span, double height, double minimum)
+{
+    if (span <= EPSILON)
+        return {};
+    const size_t count = size_t(std::max(1., std::ceil((span - EPSILON) / height)));
+    std::vector<double> steps(count, height);
+    steps.back() = span - double(count - 1) * height;
+    // Preserve the requested height away from a contact boundary. Share a thin remainder
+    // with its neighbor instead of changing every support layer's height.
+    if (count > 1 && steps.back() < minimum - EPSILON)
+        steps[count - 2] = steps.back() = (height + steps.back()) / 2.;
+    return steps;
+}
 
 bool AdaptiveLayerHeightRange::contains(double height) const
 {
@@ -41,6 +179,13 @@ float support_top_z_for_nozzle(double nozzle_diameter)
         if (std::abs(entry.first - nozzle_diameter) < std::abs(best->first - nozzle_diameter))
             best = &entry;
     return best->second;
+AdaptiveLayerHeightRange extruder_layer_height_range(const PrintConfig &config, unsigned int filament)
+{
+    const size_t extruder = layer_height_extruder(config, filament);
+    const double nozzle = config.nozzle_diameter.get_at(extruder);
+    const double minimum = config.min_layer_height.get_at(extruder);
+    const double maximum = config.max_layer_height.get_at(extruder);
+    return {minimum > 0. ? minimum : 0.07, maximum > 0. ? maximum : 0.75 * nozzle};
 }
 
 ExPolygons adaptive_printable_pieces(ExPolygons pieces, double nozzle_diameter)
@@ -191,6 +336,7 @@ static bool cover_span_from_base(
     std::vector<AdaptiveLayerBand> &bands)
 {
     if (bottom_idx != 0)
+    if (bottom_idx != 1)
         return cover_span_with_bands(layer_heights, bottom_idx, top_idx, band_size, height_range, bands);
 
     bands.clear();
@@ -244,6 +390,9 @@ std::vector<AdaptiveLayerBand> build_adaptive_layer_bands(
     // to the complete span, so its lower face stays on the bed or on the object's raft/support substrate.
     // Callers propagate that object-base contact separately from the physical group-top layer id.
     const size_t first_layer_idx = 0;
+    const size_t first_layer_idx = 1;
+    if (!layer_heights.empty())
+        bands.push_back({0, 0, layer_heights.front()});
     if (band_size < 2 || layer_heights.size() < 2)
         return bands;
 
@@ -286,6 +435,7 @@ std::vector<AdaptiveLayerBand> build_adaptive_layer_bands(
     // what not merging looks like, so it is not reported as a band.
     bands.erase(std::remove_if(bands.begin(), bands.end(),
                                [](const AdaptiveLayerBand &band) { return band.top_idx <= band.bottom_idx; }),
+                               [](const AdaptiveLayerBand &band) { return band.top_idx < band.bottom_idx; }),
                 bands.end());
     return bands;
 }

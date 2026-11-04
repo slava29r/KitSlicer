@@ -1,3 +1,4 @@
+#include "AdaptiveLayerMerge.hpp"
 #include "ArcFitter.hpp"
 #include <tuple>
 #include "BoundingBox.hpp"
@@ -2647,7 +2648,8 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
             // Multi nozzle diameter: use the Z span this printed layer actually covers. On a band's group top the
             // core is extruded at the band's height, so the merged-out layers below carry no extrusions on purpose.
             double maximal_print_z = (last_extrusion_layer ? last_extrusion_layer->print_z() : 0.)
-                + layer_to_print.layer()->effective_print_height()
+                + (has_extruder_layer_heights(object) ?
+                   layer_to_print.layer()->effective_print_height() : layer_to_print.layer()->height)
                 + std::max(0., extra_gap);
             // Negative support_contact_z is not taken into account, it can result in false positives in cases
 

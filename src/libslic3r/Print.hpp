@@ -1182,6 +1182,8 @@ public:
     std::vector<unsigned int> object_extruders() const;
     std::vector<unsigned int> support_material_extruders() const;
     std::vector<unsigned int> extruders(bool conside_custom_gcode = false) const;
+    // Zero-based logical filaments contributing to the shared layer grid.
+    std::vector<unsigned int> layer_height_filaments() const;
     double              max_allowed_layer_height() const;
     // Multi nozzle diameter mode with filaments that need adaptive layer merging: more than one nozzle
     // diameter in use, or one coarser than the layer grid's anchor nozzle.

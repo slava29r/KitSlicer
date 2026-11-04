@@ -1,5 +1,6 @@
 #ifndef slic3r_AdaptiveLayerMerge_hpp_
 #define slic3r_AdaptiveLayerMerge_hpp_
+// Adapted from BambuStudio, AGPL-3.0, commit 56a57d00a591360cf41bf21383915ee5bf357be5.
 
 #include "ExPolygon.hpp"
 
@@ -13,6 +14,31 @@ namespace Slic3r {
 
 class Layer;
 class PrintConfig;
+class PrintObject;
+struct SlicingParameters;
+
+// Filament ids are one-based. Zero entries inherit the scalar process height. Short vectors broadcast their first entry.
+bool has_extruder_layer_heights(const PrintConfig &config);
+bool has_extruder_layer_heights(const PrintConfig &config, const std::vector<unsigned int> &used_filaments);
+bool has_extruder_layer_heights(const PrintObject &object);
+bool independent_support_layers(const PrintConfig &config, const SlicingParameters &params);
+double extruder_layer_height_for_filament(const PrintConfig &config, unsigned int filament, double fallback);
+double extruder_layer_height_grid(const PrintConfig &config, double fallback, const std::vector<unsigned int> &used_filaments);
+std::vector<double> extruder_support_layer_steps(double span, double height, double minimum);
+
+
+// Retain the original layout across individual manual edits until they form a permutation.
+// Diameter telemetry cannot distinguish equal-size nozzles: unchanged slots take priority.
+class ExtruderLayerHeightRemapper {
+public:
+    void reset(const std::vector<double> &diameters, const std::vector<double> &heights);
+    std::vector<double> remap(const std::vector<double> &diameters, const std::vector<double> &heights);
+
+private:
+    std::vector<double> m_diameters;
+    std::vector<double> m_last_diameters;
+    std::vector<double> m_heights;
+};
 
 struct AdaptiveLayerHeightRange
 {
@@ -80,6 +106,7 @@ AdaptiveLayerHeightRange adaptive_layer_height_range(double nozzle_diameter);
 // Top gap between support and the object above it for a nozzle diameter. Only 0.2 / 0.4 / 0.6 / 0.8 ship;
 // anything else takes the nearest one.
 float support_top_z_for_nozzle(double nozzle_diameter);
+AdaptiveLayerHeightRange extruder_layer_height_range(const PrintConfig &config, unsigned int filament);
 
 // Keep only the pieces a nozzle of this diameter could really lay a bead into. Two contours polygonised
 // apart - consecutive slices of a shrinking shape, a slice and the paint covering it - never coincide point
@@ -112,7 +139,7 @@ bool has_multiple_used_nozzle_diameters(const PrintConfig &print_config, const s
 // has to print every layer on its own.
 size_t adaptive_layer_band_size(double nozzle_diameter, double min_nozzle_diameter, double base_layer_height);
 
-// Split the complete layer stack into bands of band_size layers. The first band starts at the object base
+// Keep the common first layer, then split the remaining stack into bands of band_size layers. The first layer starts at the object base
 // and is extruded on its top layer with the complete merged height, so it rests on the bed or on the
 // object's raft/support substrate. Every nozzle shares that anchor, so bands of commensurate sizes nest
 // into each other and their boundaries never straddle.
