@@ -90,7 +90,7 @@ public:
 
 
 	// Set the extruder properties.
-    void set_extruder(size_t idx, const PrintConfig& config);
+    void set_extruder(size_t idx, const PrintConfig& config, double default_layer_height = 0.2);
 
 	// Appends into internal structure m_plan containing info about the future wipe tower
 	// to be used before building begins. The entries must be added ordered in z.
@@ -112,6 +112,7 @@ public:
             m_use_gap_wall                    = false;
         }
     }
+    bool has_independent_tool_layers() const { return m_independent_tool_layers; }
 
     float get_depth() const { return m_wipe_tower_depth; }
 	std::vector<std::pair<float, float>> get_z_and_depth_pairs() const;
@@ -154,6 +155,7 @@ public:
         m_brim_done_this_layer   = false;
         m_purge_brim_ready       = false;
         m_purge_brim_loops.clear();
+        m_toolchange_index = 0;
         m_prev_layer_had_interface = m_current_layer_has_interface;
 
 		
@@ -259,6 +261,8 @@ public:
         float               tower_interface_purge_length = 0.f;
         // Tallest layer this filament's nozzle can lay down; caps the sparse layer combination.
         float               max_layer_height = 0.f;
+        float               layer_height = 0.f;
+        bool                has_custom_layer_height = false;
     };
 
 private:
@@ -363,6 +367,12 @@ private:
     bool            m_use_first_layer_height    = false;
     float           m_initial_layer_print_height = 0.f;
     bool            m_sparse_layers_combined    = false;
+    bool m_independent_tool_layers = false;
+    bool m_is_tool_column = false;
+    bool m_skip_ramming = false;
+    size_t m_toolchange_index = 0;
+    void generate_tool_columns(std::vector<std::vector<WipeTower::ToolChangeResult>> &result);
+
     bool            m_set_extruder_trimpot      = false;
     bool            m_adhesion                  = true;
     GCodeFlavor     m_gcode_flavor;
@@ -407,7 +417,7 @@ private:
     float wipe_line_width() const { return m_perimeter_width * m_extra_flow; }
 
     // Whether toolchange_Unload() rams this (old) tool out.
-    bool tool_ramming_enabled(size_t tool) const { return (m_semm && m_enable_filament_ramming) || m_filpar[tool].multitool_ramming; }
+    bool tool_ramming_enabled(size_t tool) const { return !m_skip_ramming && ((m_semm && m_enable_filament_ramming) || m_filpar[tool].multitool_ramming); }
     // Whether the wipe restarts at the box boundary on a fresh row below the quantized
     // ram band after ramming this (old) tool out (multi-tool gap wall; SEMM keeps the
     // stock continue-from-ram-end behavior).
@@ -472,6 +482,8 @@ private:
 		struct ToolChange {
             size_t old_tool;
             size_t new_tool;
+            bool ramming_only = false;
+            bool skip_ramming = false;
 			float required_depth;
             float ramming_depth;
             float first_wipe_line;
@@ -604,7 +616,7 @@ private:
 
     // Computes the depth reserved for a toolchange (shared by plan_toolchange() and the
     // rib-wall square-tower replanning in generate()).
-    WipeTowerInfo::ToolChange set_toolchange(size_t old_tool, size_t new_tool, float layer_height, float wipe_volume, bool first_layer_plan);
+    WipeTowerInfo::ToolChange set_toolchange(size_t old_tool, size_t new_tool, float layer_height, float wipe_volume, bool first_layer_plan, bool skip_ramming = false, bool ramming_only = false);
 };
 
 
