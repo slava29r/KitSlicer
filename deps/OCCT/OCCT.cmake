@@ -4,12 +4,20 @@
 # compiler by toolset, so there OCCT may stay on clang-cl; keep precompiled headers off there.
 set(_occt_compiler_args "")
 set(_occt_pch ON)
+set(_occt_exception_patch "")
 if (MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     if ("${DEPS_ARCH}" STREQUAL "arm64" OR NOT CMAKE_GENERATOR MATCHES "Visual Studio")
         set(_occt_compiler_args -DCMAKE_C_COMPILER:STRING=cl -DCMAKE_CXX_COMPILER:STRING=cl)
     endif ()
     if (CMAKE_GENERATOR MATCHES "Visual Studio")
         set(_occt_pch OFF)
+    endif ()
+    if (WIN32 AND CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+        # clang-cl with /EHa leaves unresolved std::variant destructors in OCCT 8.
+        list(APPEND _occt_compiler_args -DORCA_OCCT_USE_EHSC:BOOL=ON)
+        set(_occt_exception_patch COMMAND
+            ${CMAKE_COMMAND} -DOCCT_SOURCE_DIR=<SOURCE_DIR>
+            -P ${CMAKE_CURRENT_LIST_DIR}/patch_exception_flags.cmake)
     endif ()
 endif ()
 
@@ -57,6 +65,7 @@ orcaslicer_add_cmake_project(OCCT
     PATCH_COMMAND git apply ${OCCT_DIRECTORY_FLAG} --verbose --ignore-space-change --whitespace=fix
         ${CMAKE_CURRENT_LIST_DIR}/0001-BRepMesh-seam-pcurve-selection.patch
         ${CMAKE_CURRENT_LIST_DIR}/0002-BRepGraph-MSVC-ARM64-ICE-workaround.patch
+        ${_occt_exception_patch}
     #DEPENDS dep_Boost
     CMAKE_ARGS
         -DCMAKE_CXX_STANDARD=17
