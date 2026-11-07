@@ -1569,8 +1569,9 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
                 wipe_next_start_point_str = start_pos_str;
             } else {
                 // BBS:change travel_path
-                // An axis the change G-code does not name in a G0 to G3 move is taken to be where it was.
-                Vec3f gcode_last_pos(static_cast<float>(position_before_change_gcode.x()), static_cast<float>(position_before_change_gcode.y()), 0.f);
+                // A tool-change macro may omit XY (or move only one axis).
+                // Preserve the known position for coordinates it does not emit.
+                Vec3f gcode_last_pos = gcodegen.writer().get_position().cast<float>();
                 GCodeProcessor::get_last_position_from_gcode(toolchange_gcode_str, gcode_last_pos);
                 Vec2f       gcode_last_pos2d{gcode_last_pos[0], gcode_last_pos[1]};
                 Point       gcode_last_pos2d_object = gcodegen.gcode_to_point(gcode_last_pos2d.cast<double>() + plate_origin_2d.cast<double>());
