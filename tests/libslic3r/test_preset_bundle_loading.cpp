@@ -10910,4 +10910,17 @@ TEST_CASE("A full config assembles with two filaments loaded", "[PresetBundle][F
     const auto *opt = out.option<ConfigOptionFloats>("filament_first_layer_z_offset");
     REQUIRE(opt != nullptr);
     CHECK(opt->size() == 2);
+TEST_CASE("A printer with mixed default rack counts starts in Hybrid flow mode", "[Preset][Bundle][H3C]")
+{
+    PresetBundle bundle;
+    select_multi_nozzle_printer(bundle, 1, true);
+    auto &config = bundle.printers.get_edited_preset().config;
+    config.option<ConfigOptionEnumsGeneric>("default_nozzle_volume_type", true)->values = {nvtStandard};
+    config.option<ConfigOptionStrings>("default_extruder_nozzle_stats", true)->values = {"Standard#8|TPU285#1"};
+    bundle.reset_default_nozzle_volume_type();
+    CHECK(bundle.project_config.option<ConfigOptionEnumsGeneric>("nozzle_volume_type")->values == std::vector<int>{nvtHybrid});
+    CHECK(config.option<ConfigOptionStrings>("extruder_nozzle_stats")->values == std::vector<std::string>{"Standard#8|TPU285#1"});
+    config.option<ConfigOptionStrings>("default_extruder_nozzle_stats")->values.clear();
+    bundle.reset_default_nozzle_volume_type();
+    CHECK(bundle.project_config.option<ConfigOptionEnumsGeneric>("nozzle_volume_type")->values == std::vector<int>{nvtStandard});
 }

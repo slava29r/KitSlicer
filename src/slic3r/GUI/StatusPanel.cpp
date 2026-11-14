@@ -51,6 +51,7 @@
 #include "slic3r/GUI/CalibrationWizardPage.hpp"
 #include "slic3r/GUI/SelectMachine.hpp"
 #include "slic3r/GUI/DeviceCore/DevDefs.h"
+#include "slic3r/GUI/DeviceCore/DevUtil.h"
 #include <cstdlib>
 #include "libslic3r/ProjectTask.hpp"
 #include "slic3r/GUI/GUI.hpp"
@@ -4391,7 +4392,9 @@ void StatusPanel::update_ams(MachineObject *obj)
 
     AMSModel ams_mode = AMSModel::GENERIC_AMS;
     if ((obj->is_enable_np || obj->is_enable_ams_np) && obj->GetFilaSystem()->GetAmsList().size() > 0) {
-        ams_mode = AMSModel(obj->GetFilaSystem()->GetAmsList().begin()->second->GetAmsType());
+        const auto type = obj->GetFilaSystem()->GetAmsList().begin()->second->GetAmsType();
+        ams_mode = type == DevAmsType::ZMULTI_A || type == DevAmsType::ZMULTI_B
+                       ? AMSModel::GENERIC_AMS : AMSModel(type);
     } else if (obj->get_printer_ams_type() == "f1") {
         ams_mode = AMSModel::AMS_LITE; // STUDIO-14066
     }
@@ -4563,6 +4566,10 @@ void StatusPanel::update_ams(MachineObject *obj)
                         m_ams_control->StopRridLoading(ams_id, tray_id);
                     }
                 }
+                if (DevUtil::get_flag_bits(obj->tray_reading_bits, ams_it->second->GetTrayBitIndex(tray_id_int)))
+                    m_ams_control->PlayRridLoading(ams_id, tray_id);
+                else
+                    m_ams_control->StopRridLoading(ams_id, tray_id);
             }
         } catch (...) {}
     }

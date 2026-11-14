@@ -6294,6 +6294,7 @@ std::map<int, DynamicPrintConfig> Sidebar::build_filament_ams_list(MachineObject
             // "3-Ext" by the hotend it feeds, as in Send; other printers keep "Ext", which PresetComboBoxes compares
             const std::string name = mappable_ext ? into_u8(wxGetApp().transition_tridid(stoi(vt_tray.id), obj)) : std::string("Ext");
             filament_ams_list.emplace(extruder + stoi(vt_tray.id), build_tray_config(vt_tray, name, vt_tray.id, "0"));//254 or 255
+            filament_ams_list.emplace(extruder + stoi(vt_tray.id), build_tray_config(vt_tray, "Ext",vt_tray.id, "0"));//254 or 255
             if (obj->is_multi_extruders())
                 extruder = 0;
         }
@@ -6303,6 +6304,8 @@ std::map<int, DynamicPrintConfig> Sidebar::build_filament_ams_list(MachineObject
         if (ams_id >= 0 && ams_id < 64) { // includes rack AMS ids (0x10..), as Bambu Studio
             char slot_name = slot_id + '1';
             return std::string(1, 'A' + ams_id) + std::string(1, slot_name);
+        } else if (ams_id == 32 || ams_id == 33) {
+            return "AMS 3H-" + std::to_string(ams_id - 31) + "-" + std::to_string(slot_id + 1);
         } else if (ams_id >= 128 && ams_id < 153) {
             return "HT-" + std::string(1, 'A' + (ams_id - 128));
         } else {
@@ -6322,6 +6325,11 @@ std::map<int, DynamicPrintConfig> Sidebar::build_filament_ams_list(MachineObject
             const auto name = ams.second->IsRackConnected() ? into_u8(wxGetApp().transition_tridid(index, obj))
                                                             : get_ams_name(ams_id, slot_id);
             filament_ams_list.emplace(extruder + index, build_tray_config(*tray.second, name, ams.first, tray.first));
+            const int tray_index = ams.second->GetAmsType() == DevAmsType::ZMULTI_A ||
+                                   ams.second->GetAmsType() == DevAmsType::ZMULTI_B
+                                       ? ams.second->GetTrayBitIndex(slot_id) : ams_id * 4 + slot_id;
+            filament_ams_list.emplace(extruder + tray_index,
+                                      build_tray_config(*tray.second, get_ams_name(ams_id, slot_id), std::to_string(ams_id), std::to_string(slot_id)));
         }
     }
     return filament_ams_list;

@@ -242,6 +242,7 @@ public:
     int   GetTrayId(int slot_id) const;
     // The sidebar keeps four entries per ordinary AMS, but rack units can have more than four slots.
     int   GetSidebarTrayId(int slot_id) const { return IsRackAms() ? GetTrayId(slot_id) : std::stoi(m_ams_id) * 4 + slot_id; }
+    int   GetTrayBitIndex(int slot_id) const;
     DevAmsTray* GetTray(const std::string& tray_id) const;
     const std::map<std::string, DevAmsTray*>& GetTrays() const { return m_trays; }
 

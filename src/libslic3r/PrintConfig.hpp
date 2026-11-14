@@ -734,6 +734,7 @@ enum NozzleVolumeType {
                      // preset lookup and never emitted in profile variant strings
     nvtTPUHighFlow,  // physical variant, used on H2D/H2DP 0.4 nozzles only
     nvtTPU285 = 4,   // physical variant: dedicated 2.85mm TPU hotend (H3C). Matches BambuStudio's numbering.
+    nvtTPU285 = 4, // dedicated 2.85 mm filament path; matches BambuStudio metadata.
     nvtE3DHighFlow = 5, // physical variant, E3D high-flow hotend on 0.4/0.6 nozzles
     nvtExtraHighFlow = 6, // Orca: physical variant with no BambuStudio or device counterpart; only profiles name it
     // Integer values are serialized as raw ints in 3mf plate metadata and device MQTT, so they MUST stay stable.

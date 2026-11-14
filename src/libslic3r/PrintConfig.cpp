@@ -8498,7 +8498,7 @@ def = this->add("wave_overhang_spacing_mode", coEnum);
     def->label = "Nozzle Volume Type";
     def->tooltip = "Nozzle volume type for extruders.";
     def->enum_keys_map = &ConfigOptionEnum<NozzleVolumeType>::get_enum_values();
-    // Listed in display order. A position is not the enum value (E3D High Flow is 5, after the reserved 4),
+    // Listed in display order. A position is not the enum value (TPU285 is 4 and E3D High Flow is 5),
     // so map a position to its NozzleVolumeType through enum_keys_map.
     def->enum_values.push_back(L("Standard"));
     def->enum_values.push_back(L("High Flow"));
@@ -8554,6 +8554,9 @@ def = this->add("wave_overhang_spacing_mode", coEnum);
 
     // Multi-nozzle: per-extruder physical nozzle inventory by volume type,
     // "<volume_type>#<count>" tokens joined by "|". Internal use only, no translation.
+    def = this->add("default_extruder_nozzle_stats", coStrings);
+    def->set_default_value(new ConfigOptionStrings{});
+
     def = this->add("extruder_nozzle_stats", coStrings);
     def->label = "Extruder nozzle stats";
     def->tooltip = "Physical nozzle counts per extruder, keyed by nozzle volume type.";
