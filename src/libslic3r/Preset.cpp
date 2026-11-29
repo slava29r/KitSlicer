@@ -1417,6 +1417,8 @@ static std::vector<std::string> s_Preset_print_options{
     "prime_tower_skip_points",
     "prime_volume",
     "prime_tower_infill_gap",
+    "prime_tower_line_width",
+    "prime_tower_line_ironing",
     "prime_tower_flat_ironing",
     "prime_tower_acceleration", "prime_tower_feedrate_factor", "prime_tower_ironing_speed", "prime_tower_line_ironing",
     "prime_tower_line_width", "prime_tower_ramming_line_width", "prime_tower_side_scrape", "prime_tower_side_scrape_along_length",

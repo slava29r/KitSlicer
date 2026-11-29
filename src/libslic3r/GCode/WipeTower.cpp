@@ -2052,6 +2052,7 @@ float WipeTower::nozzle_change_perimeter_width(float nozzle_diameter)
 }
 
 float WipeTower::estimate_tower_blocks_depth(const std::vector<PurgeEstimate> &purges, float width, float layer_height, float nozzle_diameter, float extra_spacing, float configured_line_width, bool change_to_first)
+float WipeTower::estimate_tower_blocks_depth(const std::vector<PurgeEstimate> &purges, float width, float layer_height, float nozzle_diameter, float extra_spacing, float configured_line_width)
 {
     if (purges.empty() || layer_height < EPSILON || nozzle_diameter < EPSILON)
         return 0.f;
@@ -2108,12 +2109,15 @@ float WipeTower::rib_footprint_side(float width, float depth, float rib_width, f
 }
 
 float WipeTower::estimate_rib_tower_bbox_side(const std::vector<PurgeEstimate> &purges, float width, float layer_height, float nozzle_diameter, float extra_spacing, float rib_width, float extra_rib_length, float max_height, float configured_line_width, bool change_to_first)
+float WipeTower::estimate_rib_tower_bbox_side(const std::vector<PurgeEstimate> &purges, float width, float layer_height, float nozzle_diameter, float extra_spacing, float rib_width, float extra_rib_length, float max_height, float configured_line_width)
 {
     if (purges.empty() || width < EPSILON || layer_height < EPSILON || nozzle_diameter < EPSILON)
         return 0.f;
     const float pw     = perimeter_width(nozzle_diameter, configured_line_width);
     const float square = align_ceil(std::sqrt(estimate_tower_blocks_depth(purges, width, layer_height, nozzle_diameter, extra_spacing, configured_line_width, change_to_first) * width), pw);
     const float depth  = estimate_tower_blocks_depth(purges, square, layer_height, nozzle_diameter, extra_spacing, configured_line_width, change_to_first);
+    const float square = align_ceil(std::sqrt(estimate_tower_blocks_depth(purges, width, layer_height, nozzle_diameter, extra_spacing, configured_line_width) * width), pw);
+    const float depth  = estimate_tower_blocks_depth(purges, square, layer_height, nozzle_diameter, extra_spacing, configured_line_width);
     return rib_footprint_side(square, depth, rib_width, extra_rib_length, max_height);
 }
 
@@ -2291,6 +2295,7 @@ WipeTower::WipeTower(const PrintConfig& config, int plate_idx, Vec3d plate_origi
     m_wrapping_detection_layers(config.wrapping_detection_layers.value && (config.wrapping_exclude_area.values.size() > 2)),
     m_slice_used_filaments(slice_used_filaments.size()),
     m_is_multi_extruder(config.nozzle_diameter.size() > 1),
+    m_handle_hotend_as_extruder(config.handle_hotend_as_extruder.value),
     m_use_gap_wall(config.prime_tower_skip_points.value),
     // Orca: rib-wall options live under wipe_tower_* names and the wall type is an enum
     m_use_rib_wall(config.wipe_tower_wall_type.value == WipeTowerWallType::wtwRib),
@@ -2521,6 +2526,15 @@ void WipeTower::set_extruder(size_t idx, const PrintConfig& config, size_t confi
         m_filpar[idx].ramming_travel_time = {0, 0};
         if (!config.filament_ramming_travel_time.is_nil(config_idx)) m_filpar[idx].ramming_travel_time.first = float(config.filament_ramming_travel_time.get_at(config_idx));
         if (!config.filament_ramming_travel_time_nc.is_nil(config_idx)) m_filpar[idx].ramming_travel_time.second = float(config.filament_ramming_travel_time_nc.get_at(config_idx));
+        if (!config.filament_ramming_travel_time.is_nil(idx)) m_filpar[idx].ramming_travel_time.first = float(config.filament_ramming_travel_time.get_at(idx));
+        if (!config.filament_ramming_travel_time_nc.is_nil(idx)) m_filpar[idx].ramming_travel_time.second = float(config.filament_ramming_travel_time_nc.get_at(idx));
+    }
+    m_perimeter_width = perimeter_width(nozzle_diameter, float(config.prime_tower_line_width.value));
+    // Orca: custom presets may use nozzle diameters outside the BBS table; fall back to the
+    // previous 2*perimeter_width rule (identical to the table for 0.4) instead of throwing.
+    {
+        auto nc_width_it = nozzle_diameter_to_nozzle_change_width.find(nozzle_diameter);
+        m_nozzle_change_perimeter_width = nc_width_it != nozzle_diameter_to_nozzle_change_width.end() ? nc_width_it->second : 2.f * perimeter_width(nozzle_diameter, 0.f);
     }
     m_filpar[idx].idle_travel_cooling_enabled = config.filament_idle_travel_cooling_enabled.get_at(idx);
     std::string filament_curve_str = config.filament_prime_tower_speed_factor_curve.get_at(idx);
@@ -3545,7 +3559,9 @@ void WipeTower::plan_toolchange(float z_par, float layer_height_par, unsigned in
     if (width <= EPSILON)
         return;
     int   layer_id    = static_cast<int>(m_plan.size()) - 1;
-    float wipe_volume = is_same_extruder(old_tool, new_tool, layer_id) && !is_same_nozzle(old_tool, new_tool, layer_id) ? wipe_volume_nc : wipe_volume_ec;
+    // A rack swap uses a complete hotend, even when both hotends share the same extruder drive.
+    const bool carousel_change = !m_handle_hotend_as_extruder && is_same_extruder(old_tool, new_tool, layer_id) && !is_same_nozzle(old_tool, new_tool, layer_id);
+    const float wipe_volume = carousel_change ? wipe_volume_nc : wipe_volume_ec;
     // BBS: remove old filament ramming and first line
 #if 0
 	float length_to_extrude = volume_to_length(0.25f * std::accumulate(m_filpar[old_tool].ramming_speed.begin(), m_filpar[old_tool].ramming_speed.end(), 0.f),

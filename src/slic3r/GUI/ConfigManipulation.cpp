@@ -1363,6 +1363,11 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     const bool monolithic_base = config->opt_bool("prime_tower_monolithic_base");
     toggle_line("prime_tower_brim_object_gap", have_prime_tower && !is_belt_printer && !monolithic_base, -1,
                 _L("Brim-object gap is not used when Monolithic base is enabled."));
+    const bool have_type1_tower = have_prime_tower && !supports_wipe_tower_2 && !is_belt_printer;
+    const wxString type1_tower_reason = _L("Enable a Type 1 prime tower on a non-belt printer to use this setting.");
+    toggle_line("prime_tower_line_width", have_type1_tower, -1, type1_tower_reason);
+    toggle_line("prime_tower_line_ironing", have_type1_tower && config->opt_bool("prime_tower_skip_points"), -1,
+                _L("Enable a Type 1 prime tower with skip points to use this setting."));
 
     toggle_line("enable_tower_interface_cooldown_during_tower",
                 have_prime_tower && !is_belt_printer && config->opt_bool("enable_tower_interface_features"), -1, _L("Enable the prime tower and tower interface features on a non-belt printer to use this setting."));
