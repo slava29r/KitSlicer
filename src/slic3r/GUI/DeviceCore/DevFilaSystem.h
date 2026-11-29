@@ -299,6 +299,7 @@ public:
     bool AmsIsDrying();
 
     // per-zone environment / dryer info ("zone_info"), ported from Bambu Studio DevAms::DevAmsZone
+    // H3C_DATA_LAYER: per-zone environment / dryer info ("zone_info"), ported from Bambu Studio DevAms::DevAmsZone
     struct DevAmsZone
     {
         int zone_id = -1;
@@ -352,6 +353,7 @@ private:
     std::optional<DrySettings> m_dry_settings;
 
     std::map<int, DevAmsZone> m_zones;
+    std::map<int, DevAmsZone> m_zones; // H3C_DATA_LAYER
 };
 
 /**

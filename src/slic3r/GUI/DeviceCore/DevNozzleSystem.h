@@ -34,6 +34,7 @@ using DevAmsSlotId = std::pair<int, int>; // same as DevDefs.h
 
 // Position id of a rack hotend: this base plus its rack address (GetNozzlePosId(), GetNozzleByPosId()).
 constexpr int RACK_NOZZLE_POS_BASE = 0x10;
+using DevAmsSlotId = std::pair<int, int>; // H3C_DATA_LAYER (same as DevDefs.h)
 
    struct DevNozzle
    {
@@ -119,6 +120,8 @@ constexpr int RACK_NOZZLE_POS_BASE = 0x10;
        enum class NozzleTempStatus : int { Idle = 0, Heating = 1, Keeping = 2, Cooling = 3 };
        // The address the printer reports for this hotend ("addr_id"), which is its dock number minus one, also while
        // the hotend is on the toolhead.
+       // H3C_DATA_LAYER: direct-connected rack (ZMULTI_A / H3C) fields, ported from Bambu Studio
+       enum class NozzleTempStatus : int { Idle = 0, Heating = 1, Keeping = 2, Cooling = 3 };
        std::optional<int> GetAddrId() const { return m_addr_id; }
        bool IsToolConnected() const { return m_hc_state; }
        int  GetCurrentTemp() const { return m_current_temp; }
@@ -149,6 +152,7 @@ constexpr int RACK_NOZZLE_POS_BASE = 0x10;
        std::weak_ptr<DevNozzleRack> m_nozzle_rack; // weak pointer to the nozzle rack
        int m_nozzle_print_time{0};
 
+       // H3C_DATA_LAYER
        std::optional<int> m_addr_id;            // rack address 0..8 (H3C), also set on the mounted nozzle
        bool m_hc_state = true;                  // "hc" bit per addr: tool connected
        int  m_current_temp = -1;                // "temp" bits 0-15
@@ -238,6 +242,10 @@ constexpr int RACK_NOZZLE_POS_BASE = 0x10;
         // spool (255 - addr_id). Auto For Match puts a filament on a hotend that can already reach a matching spool,
         // so these are the spools it matches against. In address order; empty without a direct-connected rack.
         std::vector<RackHotendSlot> GetRackHotendSlots() const;
+        // H3C_DATA_LAYER: lookups for the direct-connected rack (H3C)
+        std::optional<DevNozzle>    GetNozzleByAddrId(int addr_id) const;   // rack or mounted nozzle at this address
+        std::optional<DevAmsSlotId> GetBindAmsSlot(const DevNozzle& nozzle) const; // Studio sTraverseBindAmsSlot
+        std::optional<int>          GetMountedNozzleAddrId(int ext_id = 0) const;  // address of the nozzle on the toolhead
 
        int GetReadingIdx() const { return m_reading_idx; }
        int GetReadingCount() const { return m_reading_count; }

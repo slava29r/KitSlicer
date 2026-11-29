@@ -7,6 +7,9 @@
 
 #include <cstdlib>
 #include <set>
+#include "DevFilaSystem.h" // H3C_DATA_LAYER
+
+#include <cstdlib>
 #include <nlohmann/json.hpp>
 #include "slic3r/GUI/DeviceManager.hpp"
 #include "slic3r/GUI/I18N.hpp"
@@ -579,6 +582,7 @@ void DevNozzleSystemParser::ParseV1_0(const nlohmann::json& nozzletype_json,
 void DevNozzleSystemParser::ParseV2_0(const json& device_json, DevNozzleSystem* system)
 {
     // holder first, so the rack type is known before nozzle stat bits are decoded (as Studio does)
+    // H3C_DATA_LAYER: holder first, so the rack type is known before nozzle stat bits are decoded (as Studio does)
     if (device_json.contains("holder"))
     {
         system->m_nozzle_rack->ParseRackInfo(device_json["holder"]);
@@ -662,6 +666,7 @@ void DevNozzleSystemParser::ParseV2_0(const json& device_json, DevNozzleSystem* 
             }
 
             // fields ported from Bambu Studio DevNozzleSystemParser::ParseV2_0
+            // H3C_DATA_LAYER: fields ported from Bambu Studio DevNozzleSystemParser::ParseV2_0
             if (njon.contains("addr_id") && njon["addr_id"].is_number_integer()) {
                 nozzle_obj.m_addr_id = njon["addr_id"].get<int>();
                 if (hc_bits_opt.has_value()) {
@@ -710,6 +715,8 @@ void DevNozzleSystemParser::ParseV2_0(const json& device_json, DevNozzleSystem* 
                 nozzle_obj.m_addr_id = njon["addr_id"].get<int>();
             }
             }
+            }
+
             if (DevUtil::get_hex_bits(njon["id"].get<int>(), 1) == 1)
             {
                 system->m_nozzle_rack->AddRackNozzle(nozzle_obj);
@@ -723,6 +730,7 @@ void DevNozzleSystemParser::ParseV2_0(const json& device_json, DevNozzleSystem* 
 
 }
 
+// H3C_DATA_LAYER ------------------------------------------------------------
 std::optional<DevNozzle> DevNozzleSystem::GetNozzleByAddrId(int addr_id) const
 {
     for (const auto& [id, nozzle] : m_ext_nozzles) {
@@ -774,6 +782,9 @@ std::optional<DevAmsSlotId> DevNozzleSystem::GetBindAmsSlot(const DevNozzle& noz
     // 2. the slot with the same index on the AMS the printer reports as connected to the rack
     for (const auto& [ams_id, ams] : fila_sys->GetAmsList()) {
         if (ams && ams->IsRackConnected()) {
+    // 2. the AMS slot with the same index, when the AMS has one slot per rack position
+    for (const auto& [ams_id, ams] : fila_sys->GetAmsList()) {
+        if (ams && ams->GetSlotCount() == m_nozzle_rack->GetTotalRackNozzleCount()) {
             if (fila_sys->GetAmsTray(ams_id, std::to_string(addr))) { return DevAmsSlotId{ atoi(ams_id.c_str()), addr }; }
         }
     }
