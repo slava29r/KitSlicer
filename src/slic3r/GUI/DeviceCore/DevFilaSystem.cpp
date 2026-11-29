@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
+#include <cstdint>
 #include <cassert>
 #include <exception>
 #include <boost/log/trivial.hpp>
@@ -19,6 +21,7 @@
 #include "slic3r/GUI/DeviceCore/DevNozzleRack.h"
 #include <set>
 #include <utility>
+#include <system_error>
 #include "DevFilaSystem.h"
 #include "slic3r/Utils/NetworkAgent.hpp"
 #include "DevNozzleSystem.h" // DevNozzle / DevNozzleSystem for GetNozzleFlowStringByAmsId
@@ -156,6 +159,7 @@ DevAms::DevAms(const std::string& ams_id, int nozzle_id, int type)
     m_ams_type = (AmsType)type;
     assert(EXT_SPOOL < type && m_ams_type <= ZMULTI_B);
     assert(EXT_SPOOL < type && m_ams_type <= DevAmsType::ZMULTI_B);
+    assert(EXT_SPOOL < type && (m_ams_type <= AMS_LITE_MIXED || m_ams_type == DevAmsType::ZMULTI_B));
 }
 
 DevAms::~DevAms()
@@ -188,6 +192,8 @@ wxString DevAms::GetDisplayName() const
     {
         return wxString::FromUTF8(m_display_name);
     }
+    if (GetAmsType() == DevAmsType::ZMULTI_B)
+        return "AMS-3P";
 
     wxString ams_display_format;
     // GetAmsType() maps AMS_LITE_MIXED -> AMS_LITE so N9 shows the AMS-Lite name.
@@ -246,6 +252,8 @@ int DevAms::GetSlotCount() const
         return 9;
     // GetAmsType() maps AMS_LITE_MIXED -> AMS_LITE, so N9 reports 4 slots like AMS-Lite.
     auto ams_type = GetAmsType();
+    if (ams_type == DevAmsType::ZMULTI_B)
+        return 7;
     if (ams_type == AMS || ams_type == AMS_LITE || ams_type == N3F)
     {
         return 4;
@@ -299,6 +307,14 @@ int DevAms::GetTrayId(int slot_id) const
     }
 
     return -1;
+bool DevAms::IsTrayBitSet(std::uint64_t mask, int slot_id) const
+{
+    const int ams_id = std::atoi(m_ams_id.c_str());
+    const int bit = m_ams_type == DevAmsType::ZMULTI_B ? AMS_3P_TRAY_INDEX_OFFSET + slot_id :
+                    m_ams_type == AMS_LITE_MIXED ? AMS_LITE_MIXED_TRAY_INDEX_OFFSET + slot_id :
+                    m_ams_type == N3S ? 16 + (ams_id - 128) : ams_id * 4 + slot_id;
+    return slot_id >= 0 && slot_id < GetSlotCount() && bit >= 0 && bit < 64
+        && (mask & (std::uint64_t{1} << bit)) != 0;
 }
 
 DevAmsTray* DevAms::GetTray(const std::string& tray_id) const
@@ -444,6 +460,8 @@ std::map<int, DevAmsSlotId> DevFilaSystem::GetTrayIndexMap()
                     int tray_index  = -1;
                     if (ams_item->GetAmsType() == DevAms::N3S) {
                         tray_index = ams_id_int;
+                    } else if (ams_item->GetAmsType() == DevAmsType::ZMULTI_B) {
+                        tray_index = AMS_3P_TRAY_INDEX_OFFSET + slot_id_int;
                     } else if(ams_item->GetAmsType() == DevAms::AMS_LITE && ams_item->IsAmsLiteMixed()) {
                         tray_index = 24 + slot_id_int;
                     } else if (ams_item->GetAmsType() == DevAms::ZMULTI_A) {
@@ -562,6 +580,18 @@ void DevFilaSystemParser::ParseV1_0(const json& jj, MachineObject* obj, DevFilaS
     {
         if (jj["ams"].contains("ams"))
         {
+            const auto& ams_status = jj["ams"];
+            // Rack trays are reported in bits 37 through 43. On Windows, long has only 32 bits.
+            auto read_tray_mask = [&ams_status](const char* key, std::uint64_t& mask) {
+                const auto value = ams_status.find(key);
+                if (value == ams_status.end() || !value->is_string())
+                    return;
+                const auto& hex = value->get_ref<const std::string&>();
+                std::uint64_t parsed = 0;
+                const auto result = std::from_chars(hex.data(), hex.data() + hex.size(), parsed, 16);
+                if (result.ec == std::errc{} && result.ptr == hex.data() + hex.size())
+                    mask = parsed;
+            };
             if (jj["ams"].contains("ams_exist_bits"))
             {
                 DevJsonValParser::ParseLongLongVal(jj["ams"]["ams_exist_bits"], obj->ams_exist_bits, 16);
@@ -573,6 +603,7 @@ void DevFilaSystemParser::ParseV1_0(const json& jj, MachineObject* obj, DevFilaS
                 DevJsonValParser::ParseLongLongVal(jj["ams"]["tray_exist_bits"], obj->tray_exist_bits, 16);
                 obj->tray_exist_bits = std::stoull(jj["ams"]["tray_exist_bits"].get<std::string>(), nullptr, 16);
             }
+            read_tray_mask("tray_exist_bits", obj->tray_exist_bits);
 
             if (jj["ams"].contains("cali_stat")) { system->m_ams_cali_stat = jj["ams"]["cali_stat"].get<int>(); }
 
@@ -608,6 +639,9 @@ void DevFilaSystemParser::ParseV1_0(const json& jj, MachineObject* obj, DevFilaS
                 {
                     obj->tray_is_bbl_bits = std::stoull(jj["ams"]["tray_is_bbl_bits"].get<std::string>(), nullptr, 16);
                 }
+                read_tray_mask("tray_read_done_bits", obj->tray_read_done_bits);
+                read_tray_mask("tray_reading_bits", obj->tray_reading_bits);
+                read_tray_mask("tray_is_bbl_bits", obj->tray_is_bbl_bits);
                 if (jj["ams"].contains("version"))
                 {
                     if (jj["ams"]["version"].is_number())
@@ -660,7 +694,10 @@ void DevFilaSystemParser::ParseV1_0(const json& jj, MachineObject* obj, DevFilaS
                         const std::string& info = (*it)["info"].get<std::string>();
                         type_id = DevUtil::get_flag_bits(info, 0, 4);
                         extuder_id = DevUtil::get_flag_bits(info, 8, 4);
-                        if (extuder_id == 0xE && obj->GetFilaSwitch()->IsInstalled()) {
+                        if (extuder_id == 0xE && type_id == DevAmsType::ZMULTI_B) {
+                            extuder_id = MAIN_EXTRUDER_ID;
+                            binded_extruder_set = {MAIN_EXTRUDER_ID};
+                        } else if (extuder_id == 0xE && obj->GetFilaSwitch()->IsInstalled()) {
                             int bind_switch_in = DevUtil::get_flag_bits(info, 24, 4);
                             if (bind_switch_in == 0 || bind_switch_in == 1) {
                                 binded_extruder_set = { MAIN_EXTRUDER_ID, DEPUTY_EXTRUDER_ID };
@@ -762,6 +799,10 @@ void DevFilaSystemParser::ParseV1_0(const json& jj, MachineObject* obj, DevFilaS
                             else if (type_id < 4)
                             {
                                 curr_ams->m_exist = (obj->ams_exist_bits & (1LL << ams_id_int)) != 0 ? true : false;
+                            }
+                            else if (type_id == DevAmsType::ZMULTI_B)
+                            {
+                                curr_ams->m_exist = DevUtil::get_flag_bits(obj->ams_exist_bits, 14);
                             }
                             else if (type_id == DevAms::AMS_LITE_MIXED)
                             {
@@ -1070,6 +1111,7 @@ void DevFilaSystemParser::ParseV1_0(const json& jj, MachineObject* obj, DevFilaS
                                     {
                                         curr_tray->is_exists = DevUtil::get_flag_bits(obj->tray_exist_bits, 16 + (ams_id_int - 128));
                                     }
+                                    curr_tray->is_exists = curr_ams->IsTrayBitSet(obj->tray_exist_bits, tray_id_int);
 
                                     curr_tray->is_exists = DevUtil::get_flag_bits(
                                         obj->tray_exist_bits, curr_ams->GetTrayBitIndex(tray_id_int));

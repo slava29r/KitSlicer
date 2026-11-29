@@ -4532,7 +4532,6 @@ void StatusPanel::update_ams(MachineObject *obj)
     for (auto ams_it = amslist.begin(); ams_it != amslist.end(); ams_it++) {
         std::string ams_id = ams_it->first;
         try {
-            int ams_id_int = atoi(ams_id.c_str());
             for (auto tray_it = ams_it->second->GetTrays().begin(); tray_it != ams_it->second->GetTrays().end(); tray_it++) {
                 std::string tray_id     = tray_it->first;
                 int         tray_id_int = atoi(tray_id.c_str());
@@ -4565,6 +4564,10 @@ void StatusPanel::update_ams(MachineObject *obj)
                     } else {
                         m_ams_control->StopRridLoading(ams_id, tray_id);
                     }
+                if (ams_it->second->IsTrayBitSet(obj->tray_reading_bits, tray_id_int)) {
+                    m_ams_control->PlayRridLoading(ams_id, tray_id);
+                } else {
+                    m_ams_control->StopRridLoading(ams_id, tray_id);
                 }
                 if (DevUtil::get_flag_bits(obj->tray_reading_bits, ams_it->second->GetTrayBitIndex(tray_id_int)))
                     m_ams_control->PlayRridLoading(ams_id, tray_id);

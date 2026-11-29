@@ -973,6 +973,11 @@ public:
     uint64_t       last_tray_is_bbl_bits{ UINT64_MAX };
     uint64_t       last_read_done_bits{ UINT64_MAX };
     uint64_t       last_reading_bits { UINT64_MAX };
+    std::uint64_t  last_tray_exist_bits { ~std::uint64_t{0} };
+    long           last_ams_exist_bits { -1 };
+    std::uint64_t  last_tray_is_bbl_bits { ~std::uint64_t{0} };
+    std::uint64_t  last_read_done_bits { ~std::uint64_t{0} };
+    std::uint64_t  last_reading_bits { ~std::uint64_t{0} };
     long           last_ams_version { -1 };
     std::optional<int> last_cali_version;
 

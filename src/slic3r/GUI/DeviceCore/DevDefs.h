@@ -66,6 +66,7 @@ enum DevAmsType : int
     ZMULTI_B = 7,       // rack AMS "AMS-3P", 9 slots
     ZMULTI_A = 6,       // H3C AMS 3H, nine slots
     ZMULTI_B = 7,
+    ZMULTI_B = 7,       // AMS-3P
 };
 
 enum DevFilamentStep
@@ -98,6 +99,7 @@ enum DevFilamentStep
 
 // Tray index offsets for different AMS types
 #define AMS_LITE_MIXED_TRAY_INDEX_OFFSET 24 // Offset for AMS_LITE_MIXED tray index (24)
+inline constexpr int AMS_3P_TRAY_INDEX_OFFSET = 37;
 
 #define INVALID_AMS_TEMPERATURE std::numeric_limits<float>::min()
 

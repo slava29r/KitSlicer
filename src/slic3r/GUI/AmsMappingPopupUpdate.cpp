@@ -237,6 +237,8 @@ static std::optional<TrayData> sGetTrayData(DevAmsTray* tray,
         td.id = 28 + tray_id; // as Bambu Studio DevAms::GetTrayId
     } else if (ams_type == DevAmsType::ZMULTI_B) {
         td.id = 37 + tray_id;
+    } else if (ams_type == DevAmsType::ZMULTI_B) {
+        td.id = AMS_3P_TRAY_INDEX_OFFSET + tray_id;
     } else if(ams_type == DevAmsType::EXT_SPOOL){
         td.id = tray_id;
     }
@@ -766,4 +768,4 @@ void AmsMapingPopup::add_ext_ams_mapping(TrayData tray_data, MappingItem* item, 
     item->set_tray_index(wxGetApp().transition_tridid(tray_data.id, obj));
 }
 
-} // namespace Slic3r::GUI
+} // namespace Slic3r::GUI
