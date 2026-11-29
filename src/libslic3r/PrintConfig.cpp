@@ -11743,6 +11743,9 @@ def = this->add("wave_overhang_spacing_mode", coEnum);
     def->nullable = true;
     def->mode = comDevelop;
     def->set_default_value(new ConfigOptionFloatsNullable{ ConfigOptionFloatsNullable::nil_value() });
+    def = this->add("hotend_cooling_rate_on_rack", coFloats);
+    def->nullable = true;
+    def->set_default_value(new ConfigOptionFloatsNullable{2});
 
     def = this->add("hotend_heating_rate", coFloats);
     def->nullable = true;
