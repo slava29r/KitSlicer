@@ -55,6 +55,15 @@
 #include <wx/control.h>
 #include "slic3r/GUI/DeviceManager.hpp"
 #include "slic3r/GUI/DeviceCore/DevFilaSystem.h"
+#include <wx/dcgraph.h>  // H3C_NATIVE
+#include <wx/dcmemory.h> // H3C_NATIVE
+#include <algorithm>     // H3C_NATIVE
+#include <optional>      // H3C_NATIVE
+#include <cmath>         // H3C_FILA
+#include <sstream>       // H3C_FILA
+#include <wx/control.h>  // H3C_FILA
+#include "slic3r/GUI/DeviceManager.hpp"            // H3C_FILA
+#include "slic3r/GUI/DeviceCore/DevFilaSystem.h"   // H3C_FILA
 
 #define WX_DIP_SIZE_18 wxSize(FromDIP(18), FromDIP(18))
 #define WX_DIP_SIZE_46 wxSize(FromDIP(46), FromDIP(46))
@@ -126,6 +135,7 @@ void wgtDeviceNozzleRack::CreateGui()
 
     wxPanel* separator = new wxPanel(this);
     m_separator = separator;
+    m_separator = separator; // H3C_NATIVE
     separator->SetMaxSize(wxSize(FromDIP(1), -1));
     separator->SetMinSize(wxSize(FromDIP(1), -1));
     separator->SetBackgroundColour(WGT_GREY300);
@@ -136,6 +146,7 @@ void wgtDeviceNozzleRack::CreateGui()
     main_sizer->Add(separator, 0, wxEXPAND);
     main_sizer->Add(m_rack_area, 0, wxEXPAND);
     m_direct_panel = new wgtDeviceNozzleRackDirect(this);
+    m_direct_panel = new wgtDeviceNozzleRackDirect(this); // H3C_NATIVE
     m_direct_panel->Show(false);
     main_sizer->Add(m_direct_panel, 0, wxEXPAND);
     main_sizer->AddStretchSpacer();
@@ -157,6 +168,7 @@ void wgtDeviceNozzleRack::UpdateRackInfo(std::shared_ptr<DevNozzleRack> rack)
     if (m_nozzle_rack.expired()) { return; }
 
     // a direct-connected rack (H3C) gets the 9-position Hotends view instead
+    // H3C_NATIVE: a direct-connected rack (H3C) gets the 9-position Hotends view instead
     const bool direct_rack = rack->IsDirectConnectedRack();
     if (m_direct_panel && m_direct_panel->IsShown() != direct_rack)
     {
@@ -186,11 +198,13 @@ void wgtDeviceNozzleRack::Rescale()
     m_toolhead_panel->Rescale();
     m_rack_area->Rescale();
     if (m_direct_panel) { m_direct_panel->Rescale(); }
+    if (m_direct_panel) { m_direct_panel->Rescale(); } // H3C_NATIVE
     Layout();
 }
 
 // ---------------------------------------------------------------------------
 // Hotends view for a direct-connected rack (H3C)
+// H3C_NATIVE: Hotends view for a direct-connected rack (H3C)
 // ---------------------------------------------------------------------------
 // Studio nozzle_flow_short_name
 static wxString s_h3c_flow_short_name(NozzleFlowType flow_type)
@@ -199,6 +213,7 @@ static wxString s_h3c_flow_short_name(NozzleFlowType flow_type)
     case NozzleFlowType::S_FLOW: return "Std";
     case NozzleFlowType::H_FLOW: return "HF";
     case NozzleFlowType::U_FLOW: return "TPU HF";
+    case NozzleFlowType::U_FLOW: return "UHF";
     case NozzleFlowType::E_FLOW: return "E3D HF";
     default: return wxEmptyString;
     }
@@ -239,6 +254,7 @@ wgtDeviceNozzleRackDirect::wgtDeviceNozzleRackDirect(wxWindow* parent)
     m_btn_read_all->Bind(wxEVT_BUTTON, &wgtDeviceNozzleRackDirect::OnBtnReadAll, this);
 
     // rack Lift / Center / Lower (Studio wgtHotendRackControl)
+    // H3C_P5C: rack Lift / Center / Lower (Studio wgtHotendRackControl)
     auto make_rack_btn = [this](const wxString& label, int action) {
         Button* btn = new Button(this, label);
         btn->SetFont(Label::Body_12);
@@ -281,11 +297,13 @@ void wgtDeviceNozzleRackDirect::UpdateRackInfo(std::shared_ptr<DevNozzleRack> ra
 {
     m_rack = rack;
     UpdateRackButtons(rack);
+    UpdateRackButtons(rack); // H3C_P5C
 
     std::vector<CardInfo> cards;
     DevNozzleSystem* nozzle_system = rack ? rack->GetNozzleSystem() : nullptr;
     if (nozzle_system) {
         const int count = std::max(0, rack->GetTotalRackNozzleCount());
+        const int count = std::max(0, std::min(rack->GetTotalRackNozzleCount(), 12));
         const std::optional<int> mounted_addr = nozzle_system->GetMountedNozzleAddrId(MAIN_EXTRUDER_ID);
         for (int addr = 0; addr < count; ++addr) {
             CardInfo card;
@@ -315,6 +333,7 @@ void wgtDeviceNozzleRackDirect::Rescale()
 {
     m_btn_read_all->Rescale();
     for (Button* btn : {m_btn_rack_lift, m_btn_rack_center, m_btn_rack_lower}) { if (btn) btn->Rescale(); }
+    for (Button* btn : {m_btn_rack_lift, m_btn_rack_center, m_btn_rack_lower}) { if (btn) btn->Rescale(); } // H3C_P5C
     SetMinSize(WX_DIP_SIZE(586, 212));
     SetMaxSize(WX_DIP_SIZE(586, 212));
     Layout();
@@ -353,6 +372,12 @@ void wgtDeviceNozzleRackDirect::Render(wxDC& dc)
     const int margin = FromDIP(8);
     const int pitch  = count > 0 ? std::min(FromDIP(62), std::max(gap + 1, (GetClientSize().x - 2 * margin + gap) / count)) : FromDIP(62);
     const int card_w = pitch - gap;
+    const int pitch = FromDIP(62);
+    const int card_w = FromDIP(56);
+    const int card_h = FromDIP(150);
+    const int top = FromDIP(44);
+
+    const int count = (int) m_cards.size();
     if (count == 0) {
         dc.SetFont(Label::Body_13);
         dc.SetTextForeground(wxColour("#999999"));
@@ -364,6 +389,7 @@ void wgtDeviceNozzleRackDirect::Render(wxDC& dc)
 
     const int total = (count - 1) * pitch + card_w;
     const int x0    = std::max(margin, (GetClientSize().x - total) / 2);
+    const int x0    = std::max(FromDIP(8), (GetClientSize().x - total) / 2);
     for (int idx = 0; idx < count; ++idx) {
         DrawCard(dc, wxRect(x0 + idx * pitch, top, card_w, card_h), idx + 1, m_cards[idx]);
     }
@@ -495,6 +521,7 @@ void wgtDeviceNozzleRackDirect::OnLeftUp(wxMouseEvent& evt)
 }
 
 // Studio wgtHotendRackControl::update_state, without the position labels (Studio does not
+// H3C_P5C: Studio wgtHotendRackControl::update_state, without the position labels (Studio does not
 // parse "pos" for a direct-connected rack either). Disabled while printing, reading or moving.
 void wgtDeviceNozzleRackDirect::UpdateRackButtons(const std::shared_ptr<DevNozzleRack>& rack)
 {
@@ -557,6 +584,18 @@ static const int RACK_FILA_BOTTOM_Y = 186; // odd positions (1, 3, 5, 7, 9)
 static const int RACK_FILA_NOZZLE_Y = 340;
 
 wgtDeviceRackFilament::wgtDeviceRackFilament(wxWindow* parent)
+// H3C_FILA: Filament view for a direct-connected rack (H3C)
+// ---------------------------------------------------------------------------
+static const int H3C_FILA_W        = 566; // DIP; sits in the 586-wide AMS box with 10 px margins
+static const int H3C_FILA_H        = 424;
+static const int H3C_FILA_PITCH    = 58;  // centre-to-centre between neighbouring positions
+static const int H3C_FILA_CARD_W   = 76;
+static const int H3C_FILA_CARD_H   = 108;
+static const int H3C_FILA_TOP_Y    = 48;  // even positions (2, 4, 6, 8)
+static const int H3C_FILA_BOTTOM_Y = 186; // odd positions (1, 3, 5, 7, 9)
+static const int H3C_FILA_NOZZLE_Y = 340;
+
+wgtDeviceH3CFilament::wgtDeviceH3CFilament(wxWindow* parent)
     : wxPanel(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL | wxFULL_REPAINT_ON_RESIZE)
 {
     SetBackgroundStyle(wxBG_STYLE_PAINT);
@@ -569,6 +608,14 @@ wgtDeviceRackFilament::wgtDeviceRackFilament(wxWindow* parent)
 }
 
 void wgtDeviceRackFilament::UpdateByObj(MachineObject* obj)
+    SetMinSize(WX_DIP_SIZE(H3C_FILA_W, H3C_FILA_H));
+    SetMaxSize(WX_DIP_SIZE(H3C_FILA_W, H3C_FILA_H));
+    SetSize(WX_DIP_SIZE(H3C_FILA_W, H3C_FILA_H));
+    Bind(wxEVT_PAINT, &wgtDeviceH3CFilament::OnPaint, this);
+    Bind(wxEVT_LEFT_DOWN, &wgtDeviceH3CFilament::OnLeftDown, this); // H3C_P5
+}
+
+void wgtDeviceH3CFilament::UpdateByObj(MachineObject* obj)
 {
     std::vector<PosInfo>   pos;
     std::vector<DryerInfo> dryers;
@@ -580,6 +627,7 @@ void wgtDeviceRackFilament::UpdateByObj(MachineObject* obj)
     std::shared_ptr<DevFilaSystem> fila = obj ? obj->GetFilaSystem() : nullptr;
     if (nozzle_system && rack && fila) {
         const int count = std::max(0, rack->GetTotalRackNozzleCount());
+        const int count = std::max(0, std::min(rack->GetTotalRackNozzleCount(), 12));
         const std::optional<int> mounted_addr = nozzle_system->GetMountedNozzleAddrId(MAIN_EXTRUDER_ID);
         for (int addr = 0; addr < count; ++addr) {
             PosInfo p;
@@ -595,6 +643,7 @@ void wgtDeviceRackFilament::UpdateByObj(MachineObject* obj)
                     p.bound = true;
                     const std::string ams_id = std::to_string(slot->first);
                     p.ams_id  = ams_id;
+                    p.ams_id  = ams_id; // H3C_P5
                     p.slot_id = std::to_string(slot->second);
                     const DevAmsTray* tray = nullptr;
                     if (obj->is_vt_slot_id(ams_id)) {
@@ -640,6 +689,12 @@ void wgtDeviceRackFilament::UpdateByObj(MachineObject* obj)
                 for (auto& ams_entry : fila->GetAmsList()) {
                     DevAms* ams = ams_entry.second;
                     if (!ams || !ams->IsRackConnected()) continue;
+            // H3C_P5D: Studio DevNozzle::GetRelatedAmsSlot - on a direct rack the position addr is the slot addr of
+            // an AMS with one slot per rack position, bound or not, so a bypass-fed position still sits in its dryer zone.
+            if (p.dryer < 0) {
+                for (auto& ams_entry : fila->GetAmsList()) {
+                    DevAms* ams = ams_entry.second;
+                    if (!ams || ams->GetSlotCount() != rack->GetTotalRackNozzleCount()) continue;
                     const auto* zone = ams->FindZoneBySlot(addr);
                     if (zone && zone->SupportDrying() && !zone->zone_slots.empty()) {
                         int ams_int = -1;
@@ -673,6 +728,7 @@ void wgtDeviceRackFilament::UpdateByObj(MachineObject* obj)
 
     m_pos          = std::move(pos);
     // drop a pick whose position no longer has a bound slot
+    // H3C_P5: drop a pick whose position no longer has a bound slot
     if (m_selected >= 0 && (m_selected >= (int) m_pos.size() || !m_pos[m_selected].bound || m_pos[m_selected].ams_id.empty())) {
         m_selected = -1;
         m_signature.clear();
@@ -691,6 +747,10 @@ void wgtDeviceRackFilament::Rescale()
 {
     SetMinSize(WX_DIP_SIZE(RACK_FILA_W, RACK_FILA_H));
     SetMaxSize(WX_DIP_SIZE(RACK_FILA_W, RACK_FILA_H));
+void wgtDeviceH3CFilament::Rescale()
+{
+    SetMinSize(WX_DIP_SIZE(H3C_FILA_W, H3C_FILA_H));
+    SetMaxSize(WX_DIP_SIZE(H3C_FILA_W, H3C_FILA_H));
     m_signature.clear();
     Refresh();
 }
@@ -722,6 +782,18 @@ int wgtDeviceRackFilament::HitTestCard(const wxPoint& pt) const
     const int card_h = FromDIP(RACK_FILA_CARD_H);
     for (int idx = 0; idx < count; ++idx) {
         const int top = FromDIP((idx + 1) % 2 == 0 ? RACK_FILA_TOP_Y : RACK_FILA_BOTTOM_Y);
+// H3C_P5: picking a position for Load / Unload
+int wgtDeviceH3CFilament::HitTestCard(const wxPoint& pt) const
+{
+    const int count = (int) m_pos.size();
+    if (count == 0) return -1;
+    const int pitch  = FromDIP(H3C_FILA_PITCH);
+    const int card_w = FromDIP(H3C_FILA_CARD_W);
+    const int card_h = FromDIP(H3C_FILA_CARD_H);
+    const int span   = (count - 1) * pitch + card_w;
+    const int x0     = std::max(card_w / 2, (GetClientSize().x - span) / 2 + card_w / 2);
+    for (int idx = 0; idx < count; ++idx) {
+        const int top = FromDIP((idx + 1) % 2 == 0 ? H3C_FILA_TOP_Y : H3C_FILA_BOTTOM_Y);
         const wxRect rc(x0 + idx * pitch - card_w / 2, top, card_w, card_h);
         if (rc.Contains(pt)) return idx;
     }
@@ -741,6 +813,9 @@ void wgtDeviceRackFilament::OnLeftDown(wxMouseEvent& evt)
             }
         }
     }
+void wgtDeviceH3CFilament::OnLeftDown(wxMouseEvent& evt)
+{
+    const int idx = HitTestCard(evt.GetPosition());
     const int sel = (idx >= 0 && m_pos[idx].bound && !m_pos[idx].ams_id.empty()) ? idx : -1;
     if (sel != m_selected) {
         m_selected = sel;
@@ -751,6 +826,7 @@ void wgtDeviceRackFilament::OnLeftDown(wxMouseEvent& evt)
 }
 
 bool wgtDeviceRackFilament::GetSelection(std::string& ams_id, std::string& slot_id) const
+bool wgtDeviceH3CFilament::GetSelection(std::string& ams_id, std::string& slot_id) const
 {
     ams_id.clear();
     slot_id.clear();
@@ -763,6 +839,7 @@ bool wgtDeviceRackFilament::GetSelection(std::string& ams_id, std::string& slot_
 }
 
 void wgtDeviceRackFilament::OnPaint(wxPaintEvent& WXUNUSED(evt))
+void wgtDeviceH3CFilament::OnPaint(wxPaintEvent& WXUNUSED(evt))
 {
     wxPaintDC pdc(this);
     const wxSize size = GetClientSize();
@@ -782,6 +859,7 @@ void wgtDeviceRackFilament::OnPaint(wxPaintEvent& WXUNUSED(evt))
 
 // A small drawn droplet followed by "NN%", and a second line under it.
 void wgtDeviceRackFilament::DrawHumidityChip(wxDC& dc, int x, int y, int humidity, const wxString& second_line, const wxColour& second_clr, bool one_line)
+void wgtDeviceH3CFilament::DrawHumidityChip(wxDC& dc, int x, int y, int humidity, const wxString& second_line, const wxColour& second_clr, bool one_line)
 {
     const bool     dark     = wxGetApp().dark_mode();
     const wxColour text_clr = dark ? wxColour("#EFEFF0") : wxColour("#262E30");
@@ -801,6 +879,7 @@ void wgtDeviceRackFilament::DrawHumidityChip(wxDC& dc, int x, int y, int humidit
     dc.DrawText(hum, x + FromDIP(13), y + FromDIP(1));
     const int line_h = dc.GetTextExtent(hum).y;
     if (one_line && !second_line.empty()) { // "NN%  Drying" on one line
+    if (one_line && !second_line.empty()) { // H3C_P5D: "NN%  Drying" on one line
         dc.SetTextForeground(second_clr);
         dc.DrawText(second_line, x + FromDIP(13) + dc.GetTextExtent(hum).x + FromDIP(6), y + FromDIP(1));
         return;
@@ -813,6 +892,7 @@ void wgtDeviceRackFilament::DrawHumidityChip(wxDC& dc, int x, int y, int humidit
 }
 
 void wgtDeviceRackFilament::Render(wxDC& dc)
+void wgtDeviceH3CFilament::Render(wxDC& dc)
 {
     const bool     dark      = wxGetApp().dark_mode();
     const wxColour text_clr  = dark ? wxColour("#EFEFF0") : wxColour("#262E30");
@@ -844,6 +924,16 @@ void wgtDeviceRackFilament::Render(wxDC& dc)
 
     // dryer boxes behind their positions, with the dryer chip at the right edge
     m_dryer_rects.clear();
+    const int pitch  = FromDIP(H3C_FILA_PITCH);
+    const int card_w = FromDIP(H3C_FILA_CARD_W);
+    const int card_h = FromDIP(H3C_FILA_CARD_H);
+    const int span   = (count - 1) * pitch + card_w;
+    const int x0     = std::max(card_w / 2, (GetClientSize().x - span) / 2 + card_w / 2);
+    auto cx    = [&](int idx) { return x0 + idx * pitch; };                                    // idx 0-based
+    auto top_y = [&](int idx) { return FromDIP((idx + 1) % 2 == 0 ? H3C_FILA_TOP_Y : H3C_FILA_BOTTOM_Y); };
+    auto white_ish = [](const wxColour& c) { return c.Red() > 230 && c.Green() > 230 && c.Blue() > 230; };
+
+    // dryer boxes behind their positions, with the dryer chip at the right edge
     for (const DryerInfo& d : m_dryers) {
         int min_idx = -1, max_idx = -1;
         for (int idx = 0; idx < count; ++idx) {
@@ -854,6 +944,8 @@ void wgtDeviceRackFilament::Render(wxDC& dc)
         if (min_idx < 0) continue;
         const int left  = cx(min_idx) - card_w / 2 - FromDIP(8);
         const int right = cx(max_idx) + card_w / 2 + FromDIP(8);
+        const int left  = cx(min_idx) - FromDIP(46);
+        const int right = cx(max_idx) + FromDIP(46);
         const int top   = top_y(min_idx) - FromDIP(8);
         dc.SetPen(*wxTRANSPARENT_PEN);
         dc.SetBrush(wxBrush(dryer_bg));
@@ -861,6 +953,8 @@ void wgtDeviceRackFilament::Render(wxDC& dc)
         // one line above the box, where the next card cannot cover it
         DrawHumidityChip(dc, left + FromDIP(4), std::max(0, top - FromDIP(20)), d.humidity, d.drying ? _L("Drying") : wxString(), teal, true);
         m_dryer_rects.emplace_back(wxRect(left, std::max(0, top - FromDIP(22)), right - left, card_h + FromDIP(38)), std::to_string(d.key / 1000));
+        // H3C_P5D: one line above the box, where the next card cannot cover it
+        DrawHumidityChip(dc, left + FromDIP(4), std::max(0, top - FromDIP(20)), d.humidity, d.drying ? _L("Drying") : wxString(), teal, true);
     }
 
     // ambient sensor chip on the left
@@ -871,6 +965,7 @@ void wgtDeviceRackFilament::Render(wxDC& dc)
 
     // feed lines first, so the cards and hotends sit on top of them
     const int nozzle_y = FromDIP(RACK_FILA_NOZZLE_Y);
+    const int nozzle_y = FromDIP(H3C_FILA_NOZZLE_Y);
     for (int idx = 0; idx < count; ++idx) {
         const PosInfo& p = m_pos[idx];
         const int y_from = top_y(idx) + card_h;
@@ -887,6 +982,7 @@ void wgtDeviceRackFilament::Render(wxDC& dc)
         const wxRect   rc(cx(idx) - card_w / 2, top_y(idx), card_w, card_h);
 
         // card (the picked one gets a green outline)
+        // card (H3C_P5: the picked one gets a green outline)
         dc.SetPen(idx == m_selected ? wxPen(wxColour("#00AE42"), std::max(2, FromDIP(2))) : wxPen(card_line, 1));
         dc.SetBrush(wxBrush(card_bg));
         dc.DrawRoundedRectangle(rc, FromDIP(6));
@@ -913,6 +1009,12 @@ void wgtDeviceRackFilament::Render(wxDC& dc)
 
         // spool: filament colour with a hub, or a dashed outline when the slot is empty
         const int sr  = std::min(FromDIP(22), std::max(FromDIP(6), card_w / 2 - FromDIP(6)));
+            const wxSize es = dc.GetTextExtent("Ext");
+            dc.DrawText("Ext", rc.GetRight() - FromDIP(6) - es.x, pill.y + (pill.height - es.y) / 2);
+        }
+
+        // spool: filament colour with a hub, or a dashed outline when the slot is empty
+        const int sr  = FromDIP(22);
         const int scx = cx(idx);
         const int scy = rc.y + FromDIP(28) + sr;
         if (p.tray) {
