@@ -396,6 +396,8 @@ void CaliPASaveAutoPanel::sync_cali_result(const std::vector<PACalibResult>& cal
         // the widgets and saved rows keep the printer's tray id; the preset lookups use the wizard's
         const int preset_tray_id = m_obj->is_support_new_auto_cali_method ? get_result_tray_id(item, m_obj) : item.tray_id;
         tray_title->SetLabel(get_result_title(preset_tray_id, m_obj));
+        wxString tray_name = get_tray_name_by_tray_id(item.tray_id, m_obj);
+        tray_title->SetLabel(tray_name);
 
         auto k_value = new GridTextInput(results_window, "", "", CALIBRATION_SAVE_SCROLLED_INPUT_SIZE, item.tray_id, GridTextInputType::K, item.extruder_id);
         auto n_value = new GridTextInput(results_window, "", "", CALIBRATION_SAVE_SCROLLED_INPUT_SIZE, item.tray_id, GridTextInputType::N, item.extruder_id);
@@ -610,6 +612,10 @@ void CaliPASaveAutoPanel::sync_cali_result_for_multi_extruder(const std::vector<
         if (item.confidence == 0) {
             PACalibResult result = item;
             result.tray_id = get_result_tray_id(item, m_obj);
+            result.tray_id = m_obj->GetFilaSystem()->GetTrayIdByAmsSlotId(item.ams_id, item.slot_id); // as Bambu Studio
+            if (item.ams_id == VIRTUAL_TRAY_MAIN_ID || item.ams_id == VIRTUAL_TRAY_DEPUTY_ID) {
+                result.tray_id = item.ams_id;
+            }
             m_calib_results.push_back(result);
         }
     }
@@ -738,6 +744,13 @@ void CaliPASaveAutoPanel::sync_cali_result_for_multi_extruder(const std::vector<
     if (m_obj && m_obj->is_support_new_auto_cali_method) {
         for (auto &res : sorted_cali_result)
             res.tray_id = get_result_tray_id(res, m_obj);
+        for (auto &res : sorted_cali_result) {
+            if (res.ams_id == VIRTUAL_TRAY_MAIN_ID || res.ams_id == VIRTUAL_TRAY_DEPUTY_ID) {
+                res.tray_id = res.ams_id;
+            } else {
+                res.tray_id = m_obj->GetFilaSystem()->GetTrayIdByAmsSlotId(res.ams_id, res.slot_id); // as Bambu Studio
+            }
+        }
     }
 
     std::sort(sorted_cali_result.begin(), sorted_cali_result.end(), [](const PACalibResult &left, const PACalibResult &right) {

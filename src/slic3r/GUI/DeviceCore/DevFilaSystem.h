@@ -237,6 +237,9 @@ public:
     // filament switch installed
     bool  IsRackConnected() const { return m_rack_connected; }
 
+    // rack AMS (H3C AMS-3H / AMS-B)
+    bool  IsRackAms() const { return m_ams_type == ZMULTI_A || m_ams_type == ZMULTI_B; }
+
     // slots
     int   GetSlotCount() const;
     // bit index of a slot in tray_exist/reading/read_done bits (Bambu Studio DevAms::GetTrayId), -1 if unknown

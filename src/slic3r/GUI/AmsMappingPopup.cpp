@@ -2083,6 +2083,11 @@ MappingContainer::MappingContainer(wxWindow *parent, const wxString &ams_type, i
         SetMinSize(wxSize(title_width, FromDIP(82)));
         SetMaxSize(wxSize(title_width, FromDIP(82)));
     }
+        // other slot counts (e.g. 9-slot AMS-3H, extra external spools): width follows the slot count, as in Bambu Studio
+        ams_mapping_item_container = create_scaled_bitmap("ams_mapping_container_4", this, 82);
+        SetMinSize(wxSize(FromDIP(m_slots_num * 54 + 20), FromDIP(82)));
+        SetMaxSize(wxSize(FromDIP(m_slots_num * 54 + 20), FromDIP(82)));
+    }
 }
 
 MappingContainer::~MappingContainer()

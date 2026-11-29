@@ -254,6 +254,9 @@ static int get_physical_extruder_idx(std::vector<int> physical_extruder_maps, in
 
 // Calibration keys slots by tray ID. The sidebar uses the same rack addresses (28 + slot and 37 + slot)
 // with an additional flag for the main extruder.
+// Ported from Bambu Studio CalibUtils::build_filament_ams_list: calibration keys every slot by its tray id
+// (GetTrayIdByAmsSlotId), so rack AMS slots (28+slot / 37+slot) neither clash nor drop out the way the
+// Sidebar's extruder + ams_id * 4 + slot_id keys do.
 std::map<int, DynamicPrintConfig> CalibUtils::build_filament_ams_list(MachineObject* obj)
 {
     std::map<int, DynamicPrintConfig> filament_ams_list;
@@ -1232,6 +1235,14 @@ bool CalibUtils::calib_generic_auto_pa_cali(const std::vector<CalibInfo> &select
 
     Model model;
     read_model_from_file(get_auto_pa_template_path(*obj_), model);
+
+    // a rack AMS offers more slots than the template has objects: refuse rather than index past them
+    for (const CalibInfo &calib_info : calib_infos) {
+        if (calib_info.index < 0 || calib_info.index >= (int) model.objects.size()) {
+            error_message = _L("Too many filaments are selected for one nozzle. Please select fewer filaments.");
+            return false;
+        }
+    }
 
     // a rack AMS offers more slots than the template has objects: refuse rather than index past them
     for (const CalibInfo &calib_info : calib_infos) {

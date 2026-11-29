@@ -66,6 +66,10 @@ enum AMSModel {
 };
 
 // Orca: rack AMS (H3C AMS-3H / AMS-3P), 9 slots drawn in two staggered rows
+    ZMULTI_B_AMS        = 7     //rack AMS-B, mirrors DevAmsType::ZMULTI_B
+};
+
+// Orca: rack AMS (H3C AMS-3H / AMS-B), 9 slots drawn in two staggered rows
 inline bool is_rack_ams_model(AMSModel model) { return model == ZMULTI_A_AMS || model == ZMULTI_B_AMS; }
 
 enum AMSModelOriginType {
