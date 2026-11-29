@@ -2179,6 +2179,7 @@ PRINT_CONFIG_CLASS_DEFINE_VIRTUAL(
     ((ConfigOptionStrings,             default_filament_colour))
     ((ConfigOptionInts,                fins_extrude_safe_temp))  // per-filament safe temp for hotend fin extrusion (H3C), exposed to G-code
     ((ConfigOptionInts,                temperature_vitrification))  //BBS
+    ((ConfigOptionInts,                fins_extrude_safe_temp))
     ((ConfigOptionFloats,              filament_max_volumetric_speed))
     ((ConfigOptionFloats,              filament_max_external_volumetric_speed))
     ((ConfigOptionInts,                required_nozzle_HRC))

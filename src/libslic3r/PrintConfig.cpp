@@ -5010,6 +5010,10 @@ void PrintConfigDef::init_fff_params()
     def->mode = comAdvanced;
     def->min = 0;
     def->max = 350;
+    // Bambu tool-change G-code uses this separate firmware threshold for feeding filament through the hotend inlet.
+    def = this->add("fins_extrude_safe_temp", coInts);
+    def->mode = comDevelop;
+    def->min = 0;
     def->set_default_value(new ConfigOptionInts{ 0 });
 
     def = this->add("filament_cost", coFloats);
@@ -11716,6 +11720,7 @@ def = this->add("wave_overhang_spacing_mode", coEnum);
     // Single-extruder multi-nozzle printers (H3C): every hotend on the rack is treated as its own
     // extruder, so a hotend swap counts as an extruder change for flushing, the prime tower and
     // pre-heating. Default off; set only by printer profiles.
+    // Rack-based printers can address preheat commands to the filament's hotend.
     def = this->add("handle_hotend_as_extruder", coBool);
     def->mode = comDevelop;
     def->set_default_value(new ConfigOptionBool(false));
