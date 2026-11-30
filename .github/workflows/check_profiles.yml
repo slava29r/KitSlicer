@@ -98,6 +98,8 @@ jobs:
       # The nightly validator cannot load or slice settings introduced by a PR.
       # Engine PRs run all binary-backed profile checks in Build all with their own
       # validator; static profile, version and legacy-map checks still run here.
+      # Build all validates engine PRs with the validator built from the same commit
+      # as their profiles, so new config keys are recognized by every binary check.
       - name: Detect engine changes
         id: engine_changes
         if: ${{ github.event_name == 'pull_request' }}
@@ -114,6 +116,14 @@ jobs:
       # after a failed tag push, can still get a validator newer than the tag.
       - name: Download
         id: download
+          git fetch --no-tags --depth=2 origin "$(git rev-parse HEAD)"
+          engine_files=$(git diff --name-only HEAD^1 HEAD -- src/)
+          if [ -n "$engine_files" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Build all's Slice check runs the binary profile checks with the PR-built validator."
+          fi
+
+      - name: Download
         if: ${{ steps.engine_changes.outputs.changed != 'true' }}
         working-directory: ${{ github.workspace }}
         run: |
@@ -125,6 +135,7 @@ jobs:
       - name: validate system profiles
         if: ${{ steps.engine_changes.outputs.changed != 'true' }}
         id: validate_system
+        if: ${{ steps.engine_changes.outputs.changed != 'true' }}
         continue-on-error: true
         run: |
           set +e
@@ -173,6 +184,7 @@ jobs:
       - name: validate filament subtype check
         if: ${{ steps.engine_changes.outputs.changed != 'true' }}
         id: validate_filament_subtypes
+        if: ${{ steps.engine_changes.outputs.changed != 'true' }}
         continue-on-error: true
         run: |
           set +e
@@ -182,6 +194,7 @@ jobs:
       - name: validate custom presets
         if: ${{ steps.engine_changes.outputs.changed != 'true' }}
         id: validate_custom
+        if: ${{ steps.engine_changes.outputs.changed != 'true' }}
         continue-on-error: true
         working-directory: ${{ github.workspace }}
         run: |
