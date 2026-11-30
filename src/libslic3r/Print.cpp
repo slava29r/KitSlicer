@@ -598,6 +598,7 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
             || opt_key == "prime_tower_line_ironing"
             || opt_key == "filament_prime_tower_speed_factor_curve"
             || opt_key == "prime_tower_line_ironing"
+            || opt_key == "filament_prime_tower_speed_factor_curve"
             || opt_key == "prime_tower_flat_ironing"
             || opt_key == "enable_tower_interface_features"
             || opt_key == "first_layer_print_sequence"

@@ -10958,6 +10958,13 @@ def = this->add("wave_overhang_spacing_mode", coEnum);
                      "volumes below.");
     def->set_default_value(new ConfigOptionFloats { 70., 70., 70., 70., 70., 70., 70., 70., 70., 70.  });
 
+    def = this->add("prime_tower_feedrate_factor", coFloat);
+    def->label = L("Prime tower feedrate factor");
+    def->tooltip = L("Scale the flow-derived speed of prime tower wipes on rack hotend printers.");
+    def->mode = comDevelop;
+    def->min = 0.01;
+    def->set_default_value(new ConfigOptionFloat(1.));
+
     def = this->add("prime_tower_line_width", coFloat);
     def->label = L("Prime tower line width");
     def->tooltip = L("Extrusion line width for the prime tower. Set to 0 to use the automatic width based on the nozzle diameter.");
@@ -11870,6 +11877,12 @@ def = this->add("wave_overhang_spacing_mode", coEnum);
 
     // Used by the Type1 wipe tower: filament_prime_volume on a filament change,
     // filament_prime_volume_nc on a hotend/nozzle change. Type2 uses prime_volume instead.
+    def = this->add("filament_prime_tower_speed_factor_curve", coStrings);
+    def->label = L("Prime tower wipe speed factors");
+    def->tooltip = L("Enter comma-separated fractions of the target wipe speed, one per wipe line. The last value applies to any remaining lines.");
+    def->mode = comDevelop;
+    def->set_default_value(new ConfigOptionStrings{""});
+
     def           = this->add("filament_prime_volume", coFloats);
     def->label    = L("Filament change");
     def->tooltip  = L("The volume of material required to prime the extruder on the tower, excluding a hotend change.");
@@ -11973,6 +11986,62 @@ void PrintConfigDef::init_extruder_option_keys()
         "z_hop_types"
     };
     assert(std::is_sorted(m_extruder_retract_keys.begin(), m_extruder_retract_keys.end()));
+}
+
+void PrintConfigDef::init_filament_option_keys()
+{
+    m_filament_option_keys = {
+        "default_filament_profile",
+        "deretraction_speed",
+        "filament_colour",
+        "filament_diameter",
+        "filament_prime_tower_speed_factor_curve",
+        "filament_retract_length_nc",
+        // "filament_seam_gap",
+        "long_retractions_when_cut",
+        "max_layer_height",
+        "min_layer_height",
+        "retract_after_wipe",
+        "retract_before_wipe",
+        "retract_length_toolchange",
+        "retract_lift_above",
+        "retract_lift_below",
+        "retract_lift_enforce",
+        "retract_restart_extra",
+        "retract_restart_extra_toolchange",
+        "retract_when_changing_layer",
+        "retraction_distances_when_cut",
+        "retraction_length",
+        "retraction_minimum_travel",
+        "retraction_speed",
+        "volumetric_speed_coefficients",
+        "wipe",
+        "wipe_distance",
+        "z_hop",
+        "z_hop_types",
+    };
+
+    m_filament_retract_keys = {
+        "deretraction_speed",
+        "filament_retract_length_nc",
+        "long_retractions_when_cut",
+        "retract_after_wipe",
+        "retract_before_wipe",
+        "retract_lift_above",
+        "retract_lift_below",
+        "retract_lift_enforce",
+        "retract_restart_extra",
+        "retract_when_changing_layer",
+        "retraction_distances_when_cut",
+        "retraction_length",
+        "retraction_minimum_travel",
+        "retraction_speed",
+        "wipe",
+        "wipe_distance",
+        "z_hop",
+        "z_hop_types"
+    };
+    assert(std::is_sorted(m_filament_retract_keys.begin(), m_filament_retract_keys.end()));
 }
 
 void PrintConfigDef::init_sla_params()

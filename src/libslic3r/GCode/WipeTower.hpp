@@ -455,6 +455,7 @@ public:
         float               ramming_line_width_multiplicator = 1.f;
         float               ramming_step_multiplicator = 1.f;
         float               max_e_speed = std::numeric_limits<float>::max();
+        std::vector<float>  wipe_speed_factors;
         std::vector<float>  ramming_speed;
         float               nozzle_diameter;
         // Per-filament tower widths. The shared tower grid follows the smallest nozzle, while a larger
@@ -908,6 +909,8 @@ private:
     float           m_max_speed = 5400.f;  // the maximum printing speed on the prime tower.
     float           m_tail_speed_factor = 1.f;  // speed scale factor applied to the tail of each wipe-tower visit.
     float           m_tail_slowdown_volume = 10.f;  // only the last N mm3 of each wipe-tower visit is slowed down; 0 = whole visit.
+    float           m_machine_max_wipe_speed = 30000.f;
+    float           m_wipe_feedrate_factor = 1.f;
     std::vector<std::vector<Vec2f>> m_wall_skip_points;
     std::map<float,Polylines> m_outer_wall;
     std::vector<double>        m_printable_height;
