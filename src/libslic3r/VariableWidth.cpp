@@ -124,7 +124,7 @@ static void set_path_flow(ExtrusionPath& path, const Flow& flow, float width)
 }
 
 //BBS: new function to filter width to avoid too fragmented segments
-static ExtrusionPaths thick_polyline_to_extrusion_paths_2(const ThickPolyline& thick_polyline, ExtrusionRole role, const Flow& flow, const float tolerance)
+ExtrusionPaths thick_polyline_to_extrusion_paths_2(const ThickPolyline& thick_polyline, ExtrusionRole role, const Flow& flow, const float tolerance)
 {
     ExtrusionPaths paths;
     ExtrusionPath path(role);
