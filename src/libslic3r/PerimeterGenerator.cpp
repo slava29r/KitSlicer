@@ -3813,9 +3813,13 @@ void PerimeterGenerator::process_arachne()
             // These walls are all the island prints, so keep their last line however short. The inner walls generated
             // below use input_params: they sit inside an outer wall that is already printed.
             input_params_tmp.keep_last_printed_line = true;
+            // ORCA: min_feature_size is measured on the model, which `last` lies inside of on both sides.
+            Arachne::WallToolPathsParams outline_params = input_params_tmp;
+            outline_params.min_feature_size = std::max(0.f, outline_params.min_feature_size -
+                unscaled<float>(apply_precise_outer_wall ? 2 * (ext_perimeter_width - ext_perimeter_spacing) : ext_perimeter_width - ext_perimeter_spacing));
 
             Polygons   last_p = to_polygons(last);
-            VariableWidthWalls first_walls = generate_walls(last_p, true, loop_number + 1, wall_0_inset, input_params_tmp, inner_loop_number + 1);
+            VariableWidthWalls first_walls = generate_walls(last_p, true, loop_number + 1, wall_0_inset, outline_params, inner_loop_number + 1);
             std::vector<Arachne::VariableWidthLines>   perimeters = std::move(first_walls.walls);
             ExPolygons  infill_contour = union_ex(first_walls.inner_contour);
             ExPolygons  gaps           = std::move(first_walls.gaps);
@@ -3872,7 +3876,7 @@ void PerimeterGenerator::process_arachne()
                 auto generate_full_perimeters = [&]() {
                     if (full_perimeters_generated)
                         return;
-                    VariableWidthWalls full_walls = generate_walls(last_p, true, inner_loop_number + 2, wall_0_inset, input_params_tmp);
+                    VariableWidthWalls full_walls = generate_walls(last_p, true, inner_loop_number + 2, wall_0_inset, outline_params);
                     full_perimeters           = std::move(full_walls.walls);
                     full_inner_contour        = std::move(full_walls.inner_contour);
                     full_gaps                 = std::move(full_walls.gaps);
