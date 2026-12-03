@@ -2085,6 +2085,11 @@ MappingContainer::MappingContainer(wxWindow *parent, const wxString &ams_type, i
         ams_mapping_item_container = wxBitmap();
         SetMinSize(wxSize(title_width, FromDIP(82)));
         SetMaxSize(wxSize(title_width, FromDIP(82)));
+        ams_mapping_item_container = create_scaled_bitmap("ams_mapping_container_4", this, 82);
+        // Each tray occupies 48 DIP plus a 6 DIP spacer.
+        const int width = slots_num > 4 ? slots_num * 54 + 20 : 230;
+        SetMinSize(wxSize(FromDIP(width), FromDIP(82)));
+        SetMaxSize(wxSize(FromDIP(width), FromDIP(82)));
     }
 }
 
@@ -2144,6 +2149,10 @@ void MappingContainer::doRender(wxDC& dc)
         const int    border = FromDIP(1);
     if (m_slots_num > 4) {
         // Same frame as ams_mapping_container_4.svg: grey border, grey label strip at the bottom.
+    if (m_slots_num > 4) {
+        // The container artwork is a fixed 4-slot bitmap; draw the same frame (grey border with
+        // a grey label strip at the bottom) at the wider size instead of clipping or stretching it.
+        const wxSize size = GetSize();
         const double radius = FromDIP(3);
         dc.SetPen(*wxTRANSPARENT_PEN);
         dc.SetBrush(wxBrush(wxColour("#AAAAAA")));
