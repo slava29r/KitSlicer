@@ -5577,8 +5577,10 @@ wxString GUI_App::transition_tridid(int trid_id, const MachineObject* obj) const
                 return wxString::Format("%d", tray->second.second + 1);
         }
     }
+    // AMS-3P slot N feeds rack hotend N directly, so the slot is labelled by that shared number, as
+    // Bambu Studio does. "AMS-3P-N" did not fit the 48 px mapping item and was cut to "AMS-3P-".
     if (trid_id >= AMS_3P_TRAY_INDEX_OFFSET && trid_id < AMS_3P_TRAY_INDEX_OFFSET + 7)
-        return wxString::Format("AMS-3P-%d", trid_id - AMS_3P_TRAY_INDEX_OFFSET + 1);
+        return wxString::Format("%d", trid_id - AMS_3P_TRAY_INDEX_OFFSET + 1);
 
     if (trid_id == VIRTUAL_TRAY_MAIN_ID || trid_id == VIRTUAL_TRAY_DEPUTY_ID)
     {
