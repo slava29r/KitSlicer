@@ -44,7 +44,8 @@ struct SlicingParameters
          // Grid steps stacked into one sliced layer. 1 unless a plate is sliced straight at one band height.
          int                              layer_grid_multiplier = 1,
          const std::vector<unsigned int> *print_filaments = nullptr,
-         const ModelObject               *model_object = nullptr);
+         const ModelObject               *model_object = nullptr,
+         double                           shared_range_grid = 0.);
 
     bool use_extruder_layer_heights = false;
 
