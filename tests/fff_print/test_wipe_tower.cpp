@@ -377,7 +377,7 @@ TEST_CASE("Rack hotends use their normal prime volume and configured tower geome
                     // Ironing can split the first stroke into multiple moves. With ironing off,
                     // each X move is a full stroke and can be matched to the configured ramp.
                     // Ironing can split the first stroke into multiple moves. With ironing off,
-                    // each long move is a full stroke and can be matched to the configured ramp.
+                    // each X move is a full stroke and can be matched to the configured ramp.
                     if (!line_ironing) {
                         const double expected_feedrate = wipe_lines == 0 ? 0.5 * target_feedrate : target_feedrate;
                         CHECK_THAT(line.new_F(reader), Catch::Matchers::WithinAbs(expected_feedrate, 1.));

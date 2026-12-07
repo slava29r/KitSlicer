@@ -8302,6 +8302,8 @@ Plater::priv::priv(Plater *q, MainFrame *main_frame)
         "is_imex",
         // The bed edge a belt printer opens for its parts, see PartPlate::belt_open_edge().
         "belt_printer", "belt_printer_infinite_y", "belt_slice_rotation", "belt_slice_rotation_angle"
+        // Picks the coordinate grid of hotend rack printers in set_bed_shape().
+        "handle_hotend_as_extruder"
         }))
     , sidebar(new Sidebar(q))
     , notification_manager(std::make_unique<NotificationManager>(q))
@@ -16104,6 +16106,10 @@ void Plater::priv::set_bed_shape(const Pointfs       &shape,
         SCALING_FACTOR = SCALING_FACTOR_INTERNAL;
     else
         SCALING_FACTOR = SCALING_FACTOR_INTERNAL_LARGE_PRINTER;
+    // Hotend rack printers are sliced on the coordinate grid of Bambu Studio, as in the CLI.
+    // Read the edited printer preset: the plater config may not have received the printer keys yet at start-up.
+    if (const PresetBundle *bundle = wxGetApp().preset_bundle; bundle != nullptr)
+        SCALING_FACTOR = printer_scaling_factor(bundle->printers.get_edited_preset().config, SCALING_FACTOR);
 
     //BBS: add shape position
     Vec2d shape_position = partplate_list.get_current_shape_position();
@@ -22163,7 +22169,9 @@ void Plater::on_config_change(const DynamicPrintConfig &config)
             || opt_key == "bed_exclude_volumes" || opt_key == "extruder_bed_exclude_volumes" || opt_key == "extruder_offset"
             || opt_key == "bed_custom_texture" || opt_key == "bed_custom_model"
             || opt_key == "extruder_clearance_height_to_lid"
-            || opt_key == "extruder_clearance_height_to_rod") {
+            || opt_key == "extruder_clearance_height_to_rod"
+            // picks the coordinate grid in set_bed_shape()
+            || opt_key == "handle_hotend_as_extruder") {
             bed_shape_changed = true;
             update_scheduled = true;
         }
