@@ -32,6 +32,7 @@ add_executable(${_TEST_NAME}_tests
 	test_fine_layers.cpp
 	test_fuzzyficator.cpp
 	test_model.cpp
+	test_multi_diameter.cpp
 	test_multifilament.cpp
 	test_multimaterial_segmentation.cpp
 	test_painted_modifier.cpp

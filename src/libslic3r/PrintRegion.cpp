@@ -38,8 +38,9 @@ Flow PrintRegion::flow(const PrintObject &object, FlowRole role, double layer_he
     // (might be an absolute value, or a percent value, or zero for auto)
     // Rack printers in single-diameter mode, as Bambu Studio: the infill of the first layer has its own line width,
     // which takes over from "initial_layer_line_width" for the infill roles only. Zero keeps following
-    // "initial_layer_line_width".
-    const bool first_layer_infill_width = first_layer && print_config.handle_hotend_as_extruder.value &&
+    // "initial_layer_line_width". Multi-diameter mode scales its first layer widths on its own below.
+    const bool multi = multi_nozzle_diameter_mode_enabled(object.print()->full_print_config());
+    const bool first_layer_infill_width = first_layer && !multi && print_config.handle_hotend_as_extruder.value &&
         (role == frInfill || role == frSolidInfill || role == frTopSolidInfill) &&
         print_config.initial_layer_infill_line_width.value > 0;
     if (first_layer_infill_width) {
@@ -67,6 +68,11 @@ Flow PrintRegion::flow(const PrintObject &object, FlowRole role, double layer_he
     // Here this->extruder(role) - 1 may underflow to MAX_INT, but then the get_at() will follback to zero'th element, so everything is all right.
     auto nozzle_diameter = float(nozzle_diameter_for_filament(print_config, this->extruder(role), object.print()->filament_map_assigns_tools()));
     return Flow::new_from_config_width(role, Flow::width_for_nozzle(config_width, object.print()->full_print_config()), nozzle_diameter, float(layer_height));
+    auto nozzle_diameter = float(nozzle_diameter_for_filament(print_config, this->extruder(role), object.print()->is_BBL_printer()));
+    if (first_layer && uses_multi_nozzle_initial_layer_line_width(object.print()->full_print_config(), multi))
+        config_width = ConfigOptionFloatOrPercent(multi_nozzle_initial_layer_line_width, false);
+    return Flow::new_from_config_width(role, config_width, multi ? float(primary_nozzle_diameter(object.print()->full_print_config())) : nozzle_diameter,
+                                       nozzle_diameter, float(layer_height), multi);
 }
 
 coordf_t PrintRegion::nozzle_dmr_avg(const PrintConfig &print_config) const
@@ -77,6 +83,19 @@ coordf_t PrintRegion::nozzle_dmr_avg(const PrintConfig &print_config) const
             nozzle_diameter_for_filament(print_config, m_config.internal_solid_filament_id.value, false) +
             nozzle_diameter_for_filament(print_config, m_config.top_surface_filament_id.value, false) +
             nozzle_diameter_for_filament(print_config, m_config.bottom_surface_filament_id.value, false)) / 6.;
+    if (print_config.multi_nozzle_diameter_mode.value)
+        return (nozzle_diameter_for_filament(print_config, unsigned(m_config.outer_wall_filament_id.value)) +
+                nozzle_diameter_for_filament(print_config, unsigned(m_config.inner_wall_filament_id.value)) +
+                nozzle_diameter_for_filament(print_config, unsigned(m_config.sparse_infill_filament_id.value)) +
+                nozzle_diameter_for_filament(print_config, unsigned(m_config.internal_solid_filament_id.value)) +
+                nozzle_diameter_for_filament(print_config, unsigned(m_config.top_surface_filament_id.value)) +
+                nozzle_diameter_for_filament(print_config, unsigned(m_config.bottom_surface_filament_id.value))) / 6.;
+    return (print_config.nozzle_diameter.get_at(m_config.outer_wall_filament_id.value    - 1) +
+            print_config.nozzle_diameter.get_at(m_config.inner_wall_filament_id.value    - 1) +
+            print_config.nozzle_diameter.get_at(m_config.sparse_infill_filament_id.value       - 1) +
+            print_config.nozzle_diameter.get_at(m_config.internal_solid_filament_id.value - 1) +
+            print_config.nozzle_diameter.get_at(m_config.top_surface_filament_id.value    - 1) +
+            print_config.nozzle_diameter.get_at(m_config.bottom_surface_filament_id.value - 1)) / 6.;
 }
 
 coordf_t PrintRegion::bridging_height_avg(const PrintConfig &print_config) const

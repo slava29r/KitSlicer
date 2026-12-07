@@ -1,4 +1,7 @@
+<<<<<<< HEAD
 // Adapted from BambuStudio, AGPL-3.0, commit 56a57d00a591360cf41bf21383915ee5bf357be5.
+=======
+>>>>>>> 21ec7b3ddf (P3C: rack nozzle inventory, BS rack prime tower and multi-diameter engine)
 #include "AdaptiveLayerMerge.hpp"
 
 #include "ClipperUtils.hpp"
@@ -6,8 +9,11 @@
 #include "Layer.hpp"
 #include "Polygon.hpp"
 #include "PrintConfig.hpp"
+<<<<<<< HEAD
 #include "Print.hpp"
 #include "Slicing.hpp"
+=======
+>>>>>>> 21ec7b3ddf (P3C: rack nozzle inventory, BS rack prime tower and multi-diameter engine)
 #include "Surface.hpp"
 #include "libslic3r.h"
 
@@ -16,12 +22,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+<<<<<<< HEAD
 #include <numeric>
+=======
+>>>>>>> 21ec7b3ddf (P3C: rack nozzle inventory, BS rack prime tower and multi-diameter engine)
 #include <utility>
 #include <vector>
 
 namespace Slic3r {
 
+<<<<<<< HEAD
 static size_t layer_height_extruder(const PrintConfig &config, unsigned int filament)
 {
     const size_t index = filament > 0 ? filament - 1 : 0;
@@ -173,6 +183,8 @@ std::vector<double> extruder_support_layer_steps(double span, double height, dou
     return steps;
 }
 
+=======
+>>>>>>> 21ec7b3ddf (P3C: rack nozzle inventory, BS rack prime tower and multi-diameter engine)
 bool AdaptiveLayerHeightRange::contains(double height) const
 {
     return height >= min_height - EPSILON && height <= max_height + EPSILON;
@@ -198,6 +210,7 @@ float support_top_z_for_nozzle(double nozzle_diameter)
     return best->second;
 }
 
+<<<<<<< HEAD
 AdaptiveLayerHeightRange extruder_layer_height_range(const PrintConfig &config, unsigned int filament)
 {
     const size_t extruder = layer_height_extruder(config, filament);
@@ -207,6 +220,8 @@ AdaptiveLayerHeightRange extruder_layer_height_range(const PrintConfig &config, 
     return {minimum > 0. ? minimum : 0.07, maximum > 0. ? maximum : 0.75 * nozzle};
 }
 
+=======
+>>>>>>> 21ec7b3ddf (P3C: rack nozzle inventory, BS rack prime tower and multi-diameter engine)
 ExPolygons adaptive_printable_pieces(ExPolygons pieces, double nozzle_diameter)
 {
     const double min_area = 0.25 * nozzle_diameter * nozzle_diameter;
@@ -262,7 +277,11 @@ bool has_multiple_used_nozzle_diameters(const PrintConfig &print_config, const s
 {
     double first = 0.;
     for (unsigned int filament_id : filament_ids) {
+<<<<<<< HEAD
         const double diameter = nozzle_diameter_for_filament(print_config, int(filament_id) + 1, false);
+=======
+        const double diameter = nozzle_diameter_for_filament(print_config, filament_id + 1);
+>>>>>>> 21ec7b3ddf (P3C: rack nozzle inventory, BS rack prime tower and multi-diameter engine)
         if (diameter <= EPSILON)
             continue;
         if (first <= EPSILON)
@@ -355,7 +374,10 @@ static bool cover_span_from_base(
     std::vector<AdaptiveLayerBand> &bands)
 {
     if (bottom_idx != 0)
+<<<<<<< HEAD
     if (bottom_idx != 1)
+=======
+>>>>>>> 21ec7b3ddf (P3C: rack nozzle inventory, BS rack prime tower and multi-diameter engine)
         return cover_span_with_bands(layer_heights, bottom_idx, top_idx, band_size, height_range, bands);
 
     bands.clear();
@@ -408,9 +430,13 @@ std::vector<AdaptiveLayerBand> build_adaptive_layer_bands(
     // The first band starts at the object base. It is still extruded on its top layer, with a height equal
     // to the complete span, so its lower face stays on the bed or on the object's raft/support substrate.
     // Callers propagate that object-base contact separately from the physical group-top layer id.
+<<<<<<< HEAD
     const size_t first_layer_idx = 1;
     if (!layer_heights.empty())
         bands.push_back({0, 0, layer_heights.front()});
+=======
+    const size_t first_layer_idx = 0;
+>>>>>>> 21ec7b3ddf (P3C: rack nozzle inventory, BS rack prime tower and multi-diameter engine)
     if (band_size < 2 || layer_heights.size() < 2)
         return bands;
 
@@ -452,7 +478,11 @@ std::vector<AdaptiveLayerBand> build_adaptive_layer_bands(
     // A cover may need single-layer groups to bridge a stretch the window cannot span, but such a group is
     // what not merging looks like, so it is not reported as a band.
     bands.erase(std::remove_if(bands.begin(), bands.end(),
+<<<<<<< HEAD
                                [](const AdaptiveLayerBand &band) { return band.top_idx < band.bottom_idx; }),
+=======
+                               [](const AdaptiveLayerBand &band) { return band.top_idx <= band.bottom_idx; }),
+>>>>>>> 21ec7b3ddf (P3C: rack nozzle inventory, BS rack prime tower and multi-diameter engine)
                 bands.end());
     return bands;
 }

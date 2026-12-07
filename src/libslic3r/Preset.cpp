@@ -1240,6 +1240,7 @@ bool Preset::has_cali_lines(PresetBundle* preset_bundle)
 }
 
 static std::vector<std::string> s_Preset_print_options{
+    "process_nozzle_diameter_mode",
     "layer_height",
     "extruder_layer_height",
     "range_base_layer_height",
@@ -1606,6 +1607,17 @@ static std::vector<std::string> s_Preset_print_options{
     "wipe_tower_extra_spacing",
     "wipe_tower_max_purge_speed",
     "prime_tower_acceleration",
+    "prime_tower_tail_speed_factor",
+    "prime_tower_tail_slowdown_volume",
+    "prime_tower_acceleration",
+    "prime_tower_side_scrape",
+    "prime_tower_side_scrape_face",
+    "prime_tower_side_scrape_length",
+    "prime_tower_side_scrape_height",
+    "prime_tower_side_scrape_speed",
+    "prime_tower_side_scrape_wall_gap",
+    "prime_tower_side_scrape_point_spacing",
+    "prime_tower_side_scrape_along_length",
     "wipe_tower_wall_type",
     "wipe_tower_extra_rib_length",
     "wipe_tower_rib_width",
@@ -1762,7 +1774,7 @@ static std::vector<std::string> s_Preset_filament_options {/*"filament_colour", 
     "filament_idle_travel_cooling_enabled", "filament_prime_tower_speed_factor_curve",
     "filament_preheat_temperature_delta", "filament_retract_length_nc",
     "filament_preheat_temperature_delta", "min_temperature_when_ec", "filament_retract_length_nc",
-    "filament_change_length_nc", "filament_prime_volume", "filament_prime_volume_nc",
+    "filament_change_length_nc", "filament_idle_travel_cooling_enabled", "filament_prime_volume", "filament_prime_volume_nc",
     "filament_prime_tower_speed_factor_curve",
     "long_retractions_when_ec", "retraction_distances_when_ec",
     "filament_plugin_config_overrides",
@@ -1789,6 +1801,7 @@ static std::vector<std::string> s_Preset_machine_limits_options {
 
 static std::vector<std::string> s_Preset_printer_options {
     "vtc_heating_rate", "vtc_cooling_no_flow_rate", "vtc_cooling_flow_rate", "vtc_pid_overshoot", "vtc_settling_margin_s",
+    "printer_nozzle_diameter_mode",
     "printer_technology",
     "printable_area", "extruder_printable_area", "support_parallel_printheads", "parallel_printheads_count", "parallel_printheads_bed_exclude_areas", "bed_exclude_area","bed_custom_texture", "bed_custom_model", "printer_asset_plugins", "printer_plugins", "build_plate_tilt_x", "build_plate_tilt_y", "belt_printer", "belt_printer_infinite_y",
     "belt_slice_rotation", "belt_slice_rotation_angle",
@@ -4497,7 +4510,7 @@ inline t_config_option_keys deep_diff(const ConfigBase &config_this, const Confi
 
 static constexpr const std::initializer_list<const char*> optional_keys { "compatible_prints", "compatible_printers" };
 //BBS: skip these keys for dirty check
-static std::set<std::string> skipped_in_dirty = {"printer_settings_id", "print_settings_id", "filament_settings_id"};
+static std::set<std::string> skipped_in_dirty = {"process_nozzle_diameter_mode", "printer_nozzle_diameter_mode", "printer_settings_id", "print_settings_id", "filament_settings_id"};
 
 bool PresetCollection::is_dirty(const Preset *edited, const Preset *reference)
 {

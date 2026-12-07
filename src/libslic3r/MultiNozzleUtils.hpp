@@ -37,6 +37,7 @@ struct NozzleInfo
     int              extruder_id{-1}; // logical extruder id
     int              group_id{-1};    // logical nozzle id
     bool             installed{true}; // false: the physical slot holds no usable nozzle; never assign to it
+    bool             installed{true}; // false for a rack slot the printer reports as empty
 
     std::string serialize() const;
 
