@@ -45,6 +45,7 @@ namespace Slic3r
             // TPU285 hotend and 1.75mm filament off it (H3C), even for custom filaments whose
             // variant list is incomplete.
             float diameter{0.f};
+            float diameter = 0.f; // Unknown in legacy grouping data.
         };
 
         struct MachineFilamentInfo: public FilamentInfo {

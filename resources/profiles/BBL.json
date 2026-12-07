@@ -450,6 +450,8 @@
 		{
 			"name": "Generic TPU for AMS @BBL H3C",
 			"sub_path": "filament/Generic TPU for AMS @BBL H3C.json"
+			"name": "fdm_filament_template_p3c_tpu285",
+			"sub_path": "filament/fdm_filament_template_p3c_tpu285.json"
 		},
 		{
 			"name": "Bambu ABS @base",
@@ -826,6 +828,10 @@
 		{
 			"name": "Generic PVA @base",
 			"sub_path": "filament/Generic PVA @base.json"
+		},
+		{
+			"name": "Bambu TPU 75A(2.85mm) @base",
+			"sub_path": "filament/Bambu TPU 75A(2.85mm) @base.json"
 		},
 		{
 			"name": "Bambu TPU 85A @base",
@@ -1222,6 +1228,8 @@
 		{
 			"name": "Generic TPU @BBL H3C 0.8 nozzle",
 			"sub_path": "filament/Generic TPU @BBL H3C 0.8 nozzle.json"
+			"name": "Generic TPU(2.85mm) @base",
+			"sub_path": "filament/Generic TPU(2.85mm) @base.json"
 		},
 		{
 			"name": "Bambu ABS @BBL A1",
@@ -8660,6 +8668,18 @@
 			"sub_path": "filament/Generic PVA @BBL X2D 0.4 nozzle.json"
 		},
 		{
+			"name": "Bambu TPU 75A(2.85mm) @BBL P3C",
+			"sub_path": "filament/Bambu TPU 75A(2.85mm) @BBL P3C.json"
+		},
+		{
+			"name": "Bambu TPU 75A(2.85mm) @BBL P3C 0.6 nozzle",
+			"sub_path": "filament/Bambu TPU 75A(2.85mm) @BBL P3C 0.6 nozzle.json"
+		},
+		{
+			"name": "Bambu TPU 75A(2.85mm) @BBL P3C 0.8 nozzle",
+			"sub_path": "filament/Bambu TPU 75A(2.85mm) @BBL P3C 0.8 nozzle.json"
+		},
+		{
 			"name": "Bambu TPU 85A @BBL A2L 0.6 nozzle",
 			"sub_path": "filament/Bambu TPU 85A @BBL A2L 0.6 nozzle.json"
 		},
@@ -9218,6 +9238,18 @@
 		{
 			"name": "Generic TPU for AMS @BBL X2D 0.4 nozzle",
 			"sub_path": "filament/Generic TPU for AMS @BBL X2D 0.4 nozzle.json"
+		},
+		{
+			"name": "Generic TPU(2.85mm) @BBL P3C 0.4 nozzle",
+			"sub_path": "filament/Generic TPU(2.85mm) @BBL P3C 0.4 nozzle.json"
+		},
+		{
+			"name": "Generic TPU(2.85mm) @BBL P3C 0.6 nozzle",
+			"sub_path": "filament/Generic TPU(2.85mm) @BBL P3C 0.6 nozzle.json"
+		},
+		{
+			"name": "Generic TPU(2.85mm) @BBL P3C 0.8 nozzle",
+			"sub_path": "filament/Generic TPU(2.85mm) @BBL P3C 0.8 nozzle.json"
 		},
 		{
 			"name": "Generic ABS @BBL H2DP",
@@ -10130,6 +10162,8 @@
 		{
 			"name": "fdm_h3c_tpu285_process",
 			"sub_path": "process/fdm_h3c_tpu285_process.json"
+			"name": "fdm_process_bbl_p3c_0_2_common",
+			"sub_path": "process/fdm_process_bbl_p3c_0_2_common.json"
 		},
 		{
 			"name": "fdm_process_dual_common",

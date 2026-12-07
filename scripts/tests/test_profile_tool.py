@@ -176,6 +176,7 @@ class TestVariantScheme(unittest.TestCase):
         extruder_types, volume_types, legacy, extruder_legacy = apt._variant_names()
         self.assertEqual(extruder_types, {"Direct Drive", "Bowden"})
         self.assertEqual(volume_types, {"Standard", "High Flow", "TPU High Flow", "TPU285", "E3D High Flow", "Extra High Flow"})
+        self.assertEqual(volume_types, {"Standard", "High Flow", "TPU High Flow", "E3D High Flow", "Extra High Flow", "TPU285"})
         # Hybrid is an enum value no variant string may name.
         self.assertNotIn("Hybrid", volume_types)
         self.assertEqual(legacy, {"Normal": "Standard", "Big Traffic": "High Flow"})
@@ -1212,6 +1213,7 @@ class TestVariantNames(TreeCase):
 
     def test_bbl_is_held_to_the_enums_like_every_bundle(self):
         # E3D High Flow passes because the engine's enum has it; Turbo is not an enum value.
+        # E3D High Flow passes because the engine's enum has it; Turbo is a name no enum has.
         self.preset("machine/M.json", vendor="BBL", extruder_type=["Direct Drive"],
                     extruder_variant_list=["Direct Drive Standard,Direct Drive E3D High Flow"],
                     printer_extruder_id=["1", "1"],

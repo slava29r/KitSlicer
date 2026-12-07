@@ -4761,6 +4761,11 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                         // is clamped with the same information loss on every load.
                         if (volume > 1) {
                             volume = 0;
+                        // Orca: retain the legacy import behaviour for existing types,
+                        // but never downgrade TPU285 to an incompatible filament path.
+                        if (filament_volume_map[idx] < 0 ||
+                            (filament_volume_map[idx] > 1 && filament_volume_map[idx] != nvtTPU285)) {
+                            filament_volume_map[idx] = 0;
                         }
                     }
                     m_curr_plater->config.set_key_value("filament_volume_map", new ConfigOptionInts(filament_volume_map));

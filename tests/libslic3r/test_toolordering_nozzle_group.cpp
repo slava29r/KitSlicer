@@ -2547,4 +2547,11 @@ TEST_CASE("A manual map of rack positions keeps them on a printer with two toolh
 
     CHECK(group.get_nozzle_id(0) == 2);
     CHECK(group.get_nozzle_id(1) == 4);
+
+TEST_CASE("A shared manual nozzle slot cannot mix TPU285 and ordinary flow", "[ToolOrdering][TPU285]")
+{
+    const std::vector<int> requests = GENERATE(std::vector<int>{nvtStandard, nvtTPU285}, std::vector<int>{nvtTPU285, nvtStandard});
+    const std::vector<std::map<NozzleVolumeType, int>> stats = {{{nvtStandard, 1}, {nvtTPU285, 1}}};
+    CHECK_FALSE(MultiNozzleUtils::LayeredNozzleGroupResult::create({0, 1}, {0, 0}, requests, {0, 0}, stats, 0.4f).has_value());
+    CHECK(MultiNozzleUtils::LayeredNozzleGroupResult::create({0, 1}, {0, 0}, requests, {0, 1}, stats, 0.4f).has_value());
 }
