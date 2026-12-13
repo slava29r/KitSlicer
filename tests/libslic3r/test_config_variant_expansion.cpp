@@ -307,6 +307,7 @@ TEST_CASE("get_extruder_nozzle_volume_count reads the per-extruder volume-type l
         REQUIRE(config.get_extruder_nozzle_volume_count(1, nozzle_volume_types) == 1);
         REQUIRE(nozzle_volume_types[0] == std::vector<NozzleVolumeType>({nvtHighFlow}));
     }
+
 }
 
 TEST_CASE("A Hybrid extruder with no reported nozzles keeps a settings column per declared type", "[Config]")

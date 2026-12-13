@@ -133,6 +133,7 @@ TEST_CASE("A hotend rack counts as a multi nozzle extruder for the sliced file",
     CHECK_FALSE(has_multi_nozzle_extruder(DynamicPrintConfig()));
 }
 
+
 TEST_CASE("TPU285 is nozzle volume type 4, BambuStudio's value for the H3C's 2.85mm TPU hotend", "[Config]")
 {
     REQUIRE(int(nvtTPU285) == 4);
