@@ -95,6 +95,20 @@ TEST_CASE("A topology's nozzle list keeps one entry for a toolhead with no insta
     CHECK_FALSE(list[0].installed);
     CHECK(list[1].extruder_id == 1);
     CHECK(list[1].installed);
+TEST_CASE("The per-slot rack list is only used when a project or sync provided it", "[MultiNozzle]")
+{
+    SECTION("the one-nozzle defaults every printer carries are ignored") {
+        PrintConfig config = h3c_config();
+        REQUIRE(build_nozzle_list_from_extruder_nozzles(config).empty());
+    }
+
+    SECTION("a volume-type list that does not match the nozzle count is ignored") {
+        PrintConfig config = h3c_config();
+        config.set_deserialize_strict("extruder_nozzle_count", "3");
+        config.set_deserialize_strict("extruder_nozzle_volume_type", "Standard,Standard");
+        config.set_deserialize_strict("extruder_nozzle_diameter", "0.4,0.4,0.8");
+        REQUIRE(build_nozzle_list_from_extruder_nozzles(config).empty());
+    }
 }
 
 TEST_CASE("The per-slot rack list keeps each nozzle at its physical slot", "[MultiNozzle]")
@@ -107,6 +121,7 @@ TEST_CASE("The per-slot rack list keeps each nozzle at its physical slot", "[Mul
     config.set_deserialize_strict("extruder_nozzle_slot", "0,2,7");
 
     const std::vector<NozzleInfo> list = topology_nozzle_list(config);
+    const std::vector<NozzleInfo> list = build_nozzle_list_from_extruder_nozzles(config);
     REQUIRE(list.size() == 8);
     for (size_t i = 0; i < list.size(); ++i) {
         REQUIRE(list[i].group_id == int(i));
@@ -218,6 +233,7 @@ TEST_CASE("A synced rack reports the filament sizes no installed hotend has", "[
     config.nozzle_diameter.values           = {0.4};
     config.extruder_max_nozzle_count.values = {9};
     // A synced rack: 0.4 in slot 0, 0.8 in slot 3, TPU285 0.4 in slot 7.
+    // A synced rack: 0.4 on the toolhead (slot 0), 0.8 in slot 3, TPU285 0.4 in slot 7.
     config.extruder_nozzle_count.values       = {3};
     config.extruder_nozzle_volume_type.values = {int(nvtStandard), int(nvtStandard), int(nvtTPU285)};
     config.extruder_nozzle_diameter.values    = {0.4, 0.8, 0.4};
@@ -225,6 +241,7 @@ TEST_CASE("A synced rack reports the filament sizes no installed hotend has", "[
 
     const MachineTopology topology = describe_topology(config, config);
     const std::vector<MultiNozzleUtils::NozzleInfo> list = MultiNozzleUtils::build_nozzle_list(topology);
+    const std::vector<MultiNozzleUtils::NozzleInfo> list = MultiNozzleUtils::build_nozzle_list_from_extruder_nozzles(config);
     REQUIRE(list.size() == 8);
     CHECK(list[0].installed);
     CHECK_FALSE(list[1].installed);
@@ -235,6 +252,8 @@ TEST_CASE("A synced rack reports the filament sizes no installed hotend has", "[
     config.filament_diameter_map.values = {"0.4", "0.8", "", "0.6", "0.2", "0.6"};
     CHECK(MultiNozzleUtils::missing_rack_nozzle_diameters(topology, config, {0, 1, 2}).empty());
     const std::vector<double> missing = MultiNozzleUtils::missing_rack_nozzle_diameters(topology, config, {0, 1, 2, 3, 4, 5});
+    CHECK(MultiNozzleUtils::missing_rack_nozzle_diameters(config, {0, 1, 2}).empty());
+    const std::vector<double> missing = MultiNozzleUtils::missing_rack_nozzle_diameters(config, {0, 1, 2, 3, 4, 5});
     REQUIRE(missing.size() == 2);
     CHECK(missing[0] == Catch::Approx(0.2));
     CHECK(missing[1] == Catch::Approx(0.6));
@@ -525,4 +544,6 @@ TEST_CASE("sync_mixed_filament_nozzle_diameters gives a mixed slot the size its 
         sync_mixed_filament_nozzle_diameters(config);
         CHECK(map() == std::vector<std::string>{"0.6", "", ""});
     }
+    CHECK(MultiNozzleUtils::missing_rack_nozzle_diameters(plain, {1}).empty());
+    REQUIRE(MultiNozzleUtils::missing_rack_nozzle_diameters(plain, {0, 1}).size() == 1);
 }

@@ -379,6 +379,16 @@ std::vector<int> place_rack_hotends(const std::vector<ReportedRackHotend> &hoten
 // printer's nozzle report, as Bambu Studio reads it for DevNozzle::IsExist(). A hotend pulled from
 // its dock stays in the report with its bit cleared. Ids the mask cannot hold count as present.
 bool reported_hotend_present(uint64_t exist_bits, int id);
+
+// The nozzle list from the per-slot rack keys (extruder_nozzle_count / _volume_type / _diameter / _slot),
+// one entry per physical slot so group_id == index == physical slot; empty slots are placeholders with
+// installed == false. Returns an empty list unless the keys were explicitly provided and are
+// consistent (slot ids present, or a diameter for each of at least two nozzles), so printers without
+// per-slot data keep the per-type grouping. Ported from BambuStudio.
+std::vector<NozzleInfo> build_nozzle_list_from_extruder_nozzles(const PrintConfig &print_config);
+// The nozzle sizes the given filaments (0-based) were set to that no installed hotend of the per-slot
+// rack has, smallest first. Empty when the config holds no per-slot rack.
+std::vector<double> missing_rack_nozzle_diameters(const PrintConfig &print_config, const std::vector<unsigned int> &filament_ids);
 std::vector<NozzleInfo> build_nozzle_list(double diameter, const std::vector<int>& filament_nozzle_map,
                                           const std::vector<int>& filament_volume_map, const std::vector<int>& filament_map);
 // Load nozzle infos from a gcode.3mf, handling backward compatibility with older 3mf that did not
