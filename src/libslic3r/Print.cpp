@@ -6356,6 +6356,10 @@ void Print::_make_wipe_tower()
                                                   ? float(m_default_region_config.first_layer_flow_ratio)
                                                   : 1.f);
         wipe_tower.set_has_tpu_filament(this->has_tpu_filament());
+        // The tower's first layer needs a foundation only when something else prints on the first layer.
+        wipe_tower.set_foundation_required(!m_wipe_tower_data.tool_ordering.empty() &&
+                                           (m_wipe_tower_data.tool_ordering.front().has_object ||
+                                            m_wipe_tower_data.tool_ordering.front().has_support));
         // Per-layer filament->nozzle grouping. sort_and_build_data() above publishes it on the Print
         // for by-layer prints; by-object prints publish only later (psSkirtBrim), so fall back to the
         // ToolOrdering's own copy there. set_extruder() below dereferences it, so it must be set first.

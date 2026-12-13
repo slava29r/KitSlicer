@@ -276,6 +276,7 @@ public:
 	// wipe_area	-- space available for one toolchange in mm
 	// BBS: add partplate logic
 	WipeTower(const PrintConfig& config, int plate_idx, Vec3d plate_origin, size_t initial_tool, const float wipe_tower_height, const std::vector<unsigned int>& slice_used_filaments, bool bbl_tags);
+	WipeTower(const PrintConfig& config, int plate_idx, Vec3d plate_origin, size_t initial_tool, const float wipe_tower_height, const std::vector<unsigned int>& slice_used_filaments);
     void set_foundation_required(bool required) { m_foundation_required = required; }
 
 
