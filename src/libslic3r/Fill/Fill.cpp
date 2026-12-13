@@ -1693,10 +1693,24 @@ std::vector<SurfaceFill> group_fills(const Layer &layer, LockRegionParam &lock_p
                 // Calculate the actual flow we'll be using for this infill.
 		        params.bridge = is_bridge || Fill::use_bridge_flow(params.pattern);
                 const bool is_thick_bridge = surface.is_bridge() && (surface.is_internal_bridge() ? object_config.thick_internal_bridges : object_config.thick_bridges);
-				params.flow   = params.bridge ?
-					//Orca: enable thick bridge based on config
-					layerm.bridging_flow(extrusion_role, is_thick_bridge) :
-					layerm.flow(extrusion_role, (surface.thickness == -1) ? layer.height : surface.thickness);
+                const double surface_height = (surface.thickness == -1) ? layer.height : surface.thickness;
+                if (!params.bridge) {
+                    params.flow = layerm.flow(extrusion_role, surface_height);
+                } else {
+                    //Orca: enable thick bridge based on config
+                    const bool merged_span = is_bridge && surface_height > layer.height + EPSILON;
+                    Flow       thick_flow;
+                    if (is_thick_bridge)
+                        thick_flow = layerm.bridging_flow(extrusion_role, true);
+                    if (is_thick_bridge && (!merged_span || double(thick_flow.height()) + EPSILON >= surface_height))
+                        params.flow = thick_flow;
+                    else if (merged_span)
+                        // Multi nozzle diameter: this bridge is the only extrusion filling a merged band, so it is
+                        // extruded at the band's height. A thin bridging flow would leave the rest of the span empty.
+                        params.flow = layerm.flow(extrusion_role, surface_height).with_flow_ratio(region_config.bridge_flow);
+                    else
+                        params.flow = layerm.bridging_flow(extrusion_role, false);
+                }
 
 				params.role_speed = 0;
 				params.role_flow_ratio = 1.;
@@ -2464,6 +2478,25 @@ void Layer::make_ironing()
                 ironing_params.inset = filament_override(config.filament_ironing_inset, config.ironing_inset);
 				ironing_params.height = default_layer_height * 0.01 * filament_override(config.filament_ironing_flow, config.ironing_flow);
                 ironing_params.speed = filament_override(config.filament_ironing_speed, config.ironing_speed);
+				// ORCA: Get filament-specific overrides if configured, otherwise use process values
+				size_t extruder_idx = ironing_params.extruder - 1;
+				ironing_params.line_spacing = std::max(IRONING_SPACING_MIN, !config.filament_ironing_spacing.is_nil(extruder_idx)
+					? config.filament_ironing_spacing.get_at(extruder_idx)
+					: config.ironing_spacing.value);
+                ironing_params.inset = (!config.filament_ironing_inset.is_nil(extruder_idx)
+					? config.filament_ironing_inset.get_at(extruder_idx)
+					: config.ironing_inset);
+                // Multi nozzle diameter: without a filament value the inset follows the ironing nozzle's size.
+                if (config.filament_ironing_inset.is_nil(extruder_idx) &&
+                    multi_nozzle_diameter_mode_enabled(this->object()->print()->full_print_config()))
+                    ironing_params.inset = multi_nozzle_ironing_inset(
+                        nozzle_diameter_for_filament(this->object()->print()->config(), ironing_params.extruder, false), ironing_params.inset);
+				ironing_params.height = default_layer_height * 0.01 * (!config.filament_ironing_flow.is_nil(extruder_idx)
+					? config.filament_ironing_flow.get_at(extruder_idx)
+					: config.ironing_flow);
+                ironing_params.speed = (!config.filament_ironing_speed.is_nil(extruder_idx)
+                    ? config.filament_ironing_speed.get_at(extruder_idx)
+                    : config.ironing_speed);
                 const bool top_layer_direction_set = config.top_layer_direction.value >= 0.;
                 ironing_params.fixed_angle = config.ironing_angle_fixed || top_layer_direction_set || !config.solid_infill_rotate_template.value.empty();
                 const double top_layer_base_angle  = top_layer_direction_set ?
