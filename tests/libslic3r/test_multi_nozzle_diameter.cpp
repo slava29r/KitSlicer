@@ -371,6 +371,7 @@ TEST_CASE("A filament size stored with two decimals groups onto the hotend of th
 
     FilamentGroupContext ctx{};
     ctx.nozzle_info.nozzle_list = build_nozzle_list(describe_topology(config, config));
+    ctx.nozzle_info.nozzle_list = build_nozzle_list_from_extruder_nozzles(config);
     REQUIRE(ctx.nozzle_info.nozzle_list.size() == 2);
     REQUIRE(ctx.nozzle_info.nozzle_list[1].diameter == "0.6");
     ctx.nozzle_info.extruder_nozzle_list = {{0, {0, 1}}};
