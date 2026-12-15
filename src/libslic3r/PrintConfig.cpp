@@ -8459,12 +8459,13 @@ def = this->add("wave_overhang_spacing_mode", coEnum);
     def->set_default_value(new ConfigOptionStrings { "Direct Drive Standard" });
     def->cli = ConfigOptionDef::nocli;
 
-    // Orca: pressure advance and max volumetric speed hold one value per extruder variant and nozzle diameter.
+    // Orca: the pressure advance settings and volumetric speed limits hold one value per extruder variant and nozzle diameter.
     def = this->add("filament_nozzle_variant", coFloats);
     def->label = L("Nozzle diameters");
-    def->tooltip = L("The nozzle diameters at which pressure advance and max volumetric speed have their own values, for each "
-                     "extruder type. A nozzle diameter between two listed ones gets a value interpolated between them, one outside "
-                     "them the value of the nearest. 0 means that the values apply to every nozzle.");
+    def->tooltip = L("The nozzle diameters at which the pressure advance settings and the volumetric speed limits have their own "
+                     "values, for each extruder type. A nozzle diameter between two listed ones gets a value interpolated between "
+                     "them, one outside them the value of the nearest. Adaptive pressure advance and its measurements always come "
+                     "from the nearest one. 0 means that the values apply to every nozzle.");
     def->sidetext = L("mm");
     def->min = 0;
     def->mode = comAdvanced;
