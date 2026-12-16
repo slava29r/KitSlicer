@@ -1420,6 +1420,20 @@ static void clear_chosen_nozzle_sizes_not_offered(const ConfigBase &config, std:
         if (!std::all_of(sizes.begin(), sizes.end(), is_offered))
             entry.clear();
     }
+bool has_multiple_configured_nozzle_diameters(const ConfigBase &config)
+{
+    if (!multi_nozzle_diameter_mode_enabled(config))
+        return false;
+    double first = 0.;
+    for (double diameter : configured_nozzle_diameters(config)) {
+        if (diameter <= EPSILON)
+            continue;
+        if (first <= EPSILON)
+            first = diameter;
+        else if (std::abs(diameter - first) > EPSILON)
+            return true;
+    }
+    return false;
 }
 
 std::set<NozzleVolumeType> get_extruder_supported_nozzle_volume_types(const DynamicPrintConfig &printer_config, int extruder_id)
@@ -11600,6 +11614,10 @@ def = this->add("wave_overhang_spacing_mode", coEnum);
 
     // Bambu Studio's key for the rack position of the hotend the AMS feeds on a hotend rack printer (H3C), negative for
     // none; the machine topology keeps the feed in MaterialUnit::lane_nozzles.
+    // Bambu Studio's key for its one AMS-fed hotend on a hotend rack printer (H3C): the rack slot whose hotend the AMS
+    // feeds and that can switch filaments, while every other hotend holds one filament. How a rack feeds its hotends
+    // is still open on #18438 (question 1), where the plan is for the machine topology to store which hotend each feed
+    // slot reaches, so new code should not treat this key as the feed model. Ported from BambuStudio.
     def = this->add("ams_nozzle_idx", coInts);
     def->mode = comDevelop;
     def->set_default_value(new ConfigOptionInts{ 0 });
@@ -13117,6 +13135,12 @@ void DynamicPrintConfig::normalize_fdm_1()
     if (auto *selected = this->option<ConfigOptionStrings>("filament_diameter_map");
         selected != nullptr && !selected->values.empty())
         clear_chosen_nozzle_sizes_not_offered(*this, selected->values);
+    // Multi nozzle diameter: the chosen sizes apply only while the mode is on and the printer offers more than one
+    // nozzle size. Otherwise a project saved with the mode off, or for another printer, slices with the printer's
+    // nozzle. Print::apply() calls this, so the GUI and the CLI both get it. Ported from BambuStudio.
+    if (auto *selected = this->option<ConfigOptionStrings>("filament_diameter_map");
+        selected != nullptr && !selected->values.empty() && !has_multiple_configured_nozzle_diameters(*this))
+        std::fill(selected->values.begin(), selected->values.end(), std::string());
 
     return;
 }

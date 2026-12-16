@@ -11,6 +11,10 @@
 #include "libslic3r/Config.hpp"
 #include "libslic3r/LocalesUtils.hpp"
 #include "libslic3r/MachineTopology.hpp"
+#include <string>
+
+#include "libslic3r/Config.hpp"
+#include "libslic3r/LocalesUtils.hpp"
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/MultiNozzleUtils.hpp"
 #include "libslic3r/AdaptiveLayerMerge.hpp"
@@ -480,6 +484,8 @@ TEST_CASE("A hotend pulled from its dock is left out of the synced rack", "[Mult
 }
 
 TEST_CASE("normalize_fdm_1 keeps only the chosen nozzle sizes the printer has", "[MultiNozzle]")
+
+TEST_CASE("normalize_fdm_1 clears the chosen nozzle sizes unless the printer offers several", "[MultiNozzle]")
 {
     // A 3MF saved with chosen sizes, sliced the way the CLI does: Print::apply() runs normalize_fdm_1().
     DynamicPrintConfig config;
@@ -523,6 +529,22 @@ TEST_CASE("normalize_fdm_1 keeps only the chosen nozzle sizes the printer has", 
         config.set_deserialize_strict("extruder_nozzle_diameter", "0.8,0.8");
         config.normalize_fdm_1();
         CHECK(map() == std::vector<std::string>{"0.8", "", ""});
+        REQUIRE_FALSE(has_multiple_configured_nozzle_diameters(config));
+        config.normalize_fdm_1();
+        CHECK(map() == cleared);
+    }
+    SECTION("Mode on, but every rack slot holds the same size") {
+        config.set_deserialize_strict("multi_nozzle_diameter_mode", "1");
+        config.set_deserialize_strict("extruder_nozzle_diameter", "0.4,0.4,0.4");
+        REQUIRE_FALSE(has_multiple_configured_nozzle_diameters(config));
+        config.normalize_fdm_1();
+        CHECK(map() == cleared);
+    }
+    SECTION("Mode on, without a rack list, on a printer with one nozzle size") {
+        config.set_deserialize_strict("multi_nozzle_diameter_mode", "1");
+        REQUIRE_FALSE(has_multiple_configured_nozzle_diameters(config));
+        config.normalize_fdm_1();
+        CHECK(map() == cleared);
     }
     SECTION("Mode on with a rack of mixed sizes: the chosen sizes stay") {
         config.set_deserialize_strict("multi_nozzle_diameter_mode", "1");
@@ -537,10 +559,15 @@ TEST_CASE("normalize_fdm_1 keeps only the chosen nozzle sizes the printer has", 
         config.normalize_fdm_1();
         CHECK(map() == std::vector<std::string>{"", "0.6", "0.4;0.6", ""});
     }
+        REQUIRE(has_multiple_configured_nozzle_diameters(config));
+        config.normalize_fdm_1();
+        CHECK(map() == chosen);
+    }
     SECTION("Mode on, two extruders of different sizes and no rack list: the chosen sizes stay") {
         config.set_deserialize_strict("multi_nozzle_diameter_mode", "1");
         config.set_deserialize_strict("handle_hotend_as_extruder", "0");
         config.set_deserialize_strict("nozzle_diameter", "0.4,0.8");
+        REQUIRE(has_multiple_configured_nozzle_diameters(config));
         config.normalize_fdm_1();
         CHECK(map() == chosen);
     }

@@ -196,6 +196,10 @@ std::vector<size_t> check_mixed_filament_diameter_consistency(
     const std::vector<std::string>   &comp_strs,
     const std::vector<std::string>   &filament_diameters);
 
+// Check which mixed filament slots have type-mismatched components.
+// filament_types: type strings for physical filaments (0-based, size == num_physical).
+// Component IDs in comp_strs are 1-based; the function converts to 0-based to look up types.
+// Returns 0-based config indices of mixed slots with mismatched component types.
 std::vector<size_t> check_mixed_filament_type_consistency(
     const std::vector<unsigned char> &is_mixed,
     const std::vector<std::string>   &comp_strs,
