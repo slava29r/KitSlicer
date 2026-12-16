@@ -6,15 +6,10 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <optional>
 
 #include "libslic3r/Config.hpp"
 #include "libslic3r/LocalesUtils.hpp"
 #include "libslic3r/MachineTopology.hpp"
-#include <string>
-
-#include "libslic3r/Config.hpp"
-#include "libslic3r/LocalesUtils.hpp"
 #include "libslic3r/PrintConfig.hpp"
 #include "libslic3r/MultiNozzleUtils.hpp"
 #include "libslic3r/AdaptiveLayerMerge.hpp"
@@ -23,7 +18,6 @@
 
 #include <nlohmann/json.hpp>
 
-#include <nlohmann/json.hpp>
 
 using namespace Slic3r;
 using namespace Slic3r::MultiNozzleUtils;
