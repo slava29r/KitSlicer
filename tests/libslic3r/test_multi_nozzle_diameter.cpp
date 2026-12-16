@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <optional>
 
 #include "libslic3r/Config.hpp"
 #include "libslic3r/LocalesUtils.hpp"
