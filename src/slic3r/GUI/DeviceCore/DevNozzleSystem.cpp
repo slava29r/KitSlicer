@@ -694,6 +694,10 @@ void DevNozzleSystemParser::ParseV2_0(const json& device_json, DevNozzleSystem* 
                 for (const auto& b : njon["bind_ams"]) {
                     if (b.is_number_integer()) nozzle_obj.m_bind_ams.push_back(b.get<int>());
                 }
+            // The dock address, from Bambu Studio's DevNozzleSystemParser::ParseV2_0.
+            if (njon.contains("addr_id") && njon["addr_id"].is_number_integer())
+            {
+                nozzle_obj.m_addr_id = njon["addr_id"].get<int>();
             }
 
             if (DevUtil::get_hex_bits(njon["id"].get<int>(), 1) == 1)

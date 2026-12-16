@@ -130,6 +130,9 @@ constexpr int RACK_NOZZLE_POS_BASE = 0x10;
        bool IsInBindAms(int ams_id) const { for (int id : m_bind_ams) { if (id == ams_id) return true; } return false; }
        int  GetSwitchCount() const { return m_nozzle_switch_count; }
        std::string GetSerialNumber() const;// the hotend's own "sn", else the one in its firmware info
+       // The address the printer reports for this hotend ("addr_id"): on the H3C 0 for the hotend on the
+       // toolhead and 1..8 for the docks of the rack.
+       std::optional<int> GetAddrId() const { return m_addr_id; }
        void SetStatus(int stat) { m_stat = stat; }
 
    private:
@@ -159,6 +162,7 @@ constexpr int RACK_NOZZLE_POS_BASE = 0x10;
        std::vector<int> m_bind_ams;             // "bind_ams"
        int  m_nozzle_switch_count = -1;         // "c_t"
        std::string m_sn;                        // "sn"
+       std::optional<int> m_addr_id; // "addr_id", absent on printers that do not report it
    };
 
    class DevNozzleSystem

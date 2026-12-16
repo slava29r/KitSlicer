@@ -415,6 +415,10 @@ TEST_CASE("A synced rack puts each hotend at the address the printer reports", "
         std::vector<Hotend> hotends;
         for (int addr : {1, 3, 4, 6, 7, 8})
             hotends.push_back({false, addr, addr});
+        // As an H3C reports it: the toolhead's hotend at address 0, the docks at 1..8. Docks 2 and 5 are empty.
+        std::vector<Hotend> hotends;
+        for (int dock : {1, 3, 4, 6, 7, 8})
+            hotends.push_back({false, dock, dock});
         hotends.push_back({true, 0, 0});
         const std::vector<int> placed = MultiNozzleUtils::place_rack_hotends(hotends, 9);
         CHECK(placed == std::vector<int>{6, 0, -1, 1, 2, -1, 3, 4, 5});
