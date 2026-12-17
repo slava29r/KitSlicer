@@ -23,6 +23,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <nlohmann/json.hpp>
+
 using namespace Slic3r;
 using namespace Slic3r::MultiNozzleUtils;
 
@@ -455,6 +457,8 @@ TEST_CASE("A hotend pulled from its dock is left out of the synced rack", "[Mult
 
     // An H3C's nozzle report with the 0.2 hotend (id 24, dock 9) pulled out: it is still listed, with
     // status 1 like the TPU hotend in dock 8, but its bit in "exist" is clear.
+    // An H3C's nozzle report with the 0.2 hotend (id 24, dock 8) pulled out: it is still listed, with
+    // status 1 like the TPU hotend in dock 7, but its bit in "exist" is clear.
     const nlohmann::json report = nlohmann::json::parse(R"({"exist":1099528339456,"hc":511,"info":[
         {"id":16,"addr_id":0,"diameter":0.4,"type":"HS01","stat":160},
         {"id":17,"addr_id":1,"diameter":0.6,"type":"HH01","stat":160},
