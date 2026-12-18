@@ -53,7 +53,11 @@ using DevAmsSlotId = std::pair<int, int>; // H3C_DATA_LAYER (same as DevDefs.h)
 
        static wxString             GetNozzleFlowTypeStr(NozzleFlowType type);
        static std::string          GetNozzleFlowTypeString(NozzleFlowType type);// untranslated literal ("High Flow"/"Standard"/"TPU High Flow"/"E3D High Flow") — the filament blacklist JSON matches these raw strings, so it must NOT use the translated GetNozzleFlowTypeStr (would break non-English locales)
-       static std::string          ToNozzleFlowString(const NozzleFlowType& type);// untranslated "Standard"/"High Flow"/"TPU High Flow"/"E3D High Flow" ("" for none) — the raw literal serialized into the get_auto_nozzle_mapping payload
+       static std::string          ToNozzleFlowString(const NozzleFlowType& type);
+       // The filament's "nozzle_v" in a V0 get_auto_nozzle_mapping request. As before, everything but High Flow
+       // goes as "Standard", except a TPU285 filament, which asks for the TPU285 hotend under the same name the
+       // request's nozzle_info gives that hotend.
+       static std::string          ToV0FilamentNozzleVolumeString(const NozzleVolumeType& type);// untranslated "Standard"/"High Flow"/"TPU High Flow"/"E3D High Flow" ("" for none) — the raw literal serialized into the get_auto_nozzle_mapping payload
        static wxString             GetNozzleTypeStr(NozzleType type);
 
        // Orca: what kind of tool sits in this position, from the first letter of the reported type
