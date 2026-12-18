@@ -27,6 +27,25 @@
 // Multi-nozzle support.
 
 namespace Slic3r { namespace MultiNozzleUtils {
+
+bool same_nozzle_diameter(const std::string &left, const std::string &right)
+{
+    if (left == right)
+        return true;
+    auto parse = [](const std::string &text) -> std::optional<double> {
+        try {
+            size_t end = 0;
+            const double value = string_to_double_decimal_point(text, &end);
+            if (end != text.size() || !std::isfinite(value))
+                return std::nullopt;
+            return value;
+        } catch (const std::exception &) {
+            return std::nullopt;
+        }
+    };
+    const std::optional<double> l = parse(left), r = parse(right);
+    return l && r && std::abs(*l - *r) < 1e-4;
+}
 // ==================== tool function implementations ====================
 std::vector<std::string> nozzle_diameter_keys_for_filaments(const std::vector<std::string> &filament_diameter_map)
 {
