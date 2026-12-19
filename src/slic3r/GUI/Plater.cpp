@@ -10,6 +10,7 @@
 
 #include <boost/assert/source_location.hpp>
 #include <boost/optional/optional.hpp>
+#include <cctype>
 #include <cmath>
 #include <boost/algorithm/string/join.hpp>
 #include <cassert>
