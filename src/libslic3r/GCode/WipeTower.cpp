@@ -2052,6 +2052,7 @@ float WipeTower::nozzle_change_perimeter_width(float nozzle_diameter)
 }
 
 float WipeTower::estimate_tower_blocks_depth(const std::vector<PurgeEstimate> &purges, float width, float layer_height, float nozzle_diameter, float extra_spacing, float configured_line_width, bool change_to_first)
+float WipeTower::estimate_tower_blocks_depth(const std::vector<PurgeEstimate> &purges, float width, float layer_height, float nozzle_diameter, float extra_spacing, float configured_line_width)
 {
     if (purges.empty() || layer_height < EPSILON || nozzle_diameter < EPSILON)
         return 0.f;
@@ -2108,12 +2109,15 @@ float WipeTower::rib_footprint_side(float width, float depth, float rib_width, f
 }
 
 float WipeTower::estimate_rib_tower_bbox_side(const std::vector<PurgeEstimate> &purges, float width, float layer_height, float nozzle_diameter, float extra_spacing, float rib_width, float extra_rib_length, float max_height, float configured_line_width, bool change_to_first)
+float WipeTower::estimate_rib_tower_bbox_side(const std::vector<PurgeEstimate> &purges, float width, float layer_height, float nozzle_diameter, float extra_spacing, float rib_width, float extra_rib_length, float max_height, float configured_line_width)
 {
     if (purges.empty() || width < EPSILON || layer_height < EPSILON || nozzle_diameter < EPSILON)
         return 0.f;
     const float pw     = perimeter_width(nozzle_diameter, configured_line_width);
     const float square = align_ceil(std::sqrt(estimate_tower_blocks_depth(purges, width, layer_height, nozzle_diameter, extra_spacing, configured_line_width, change_to_first) * width), pw);
     const float depth  = estimate_tower_blocks_depth(purges, square, layer_height, nozzle_diameter, extra_spacing, configured_line_width, change_to_first);
+    const float square = align_ceil(std::sqrt(estimate_tower_blocks_depth(purges, width, layer_height, nozzle_diameter, extra_spacing, configured_line_width) * width), pw);
+    const float depth  = estimate_tower_blocks_depth(purges, square, layer_height, nozzle_diameter, extra_spacing, configured_line_width);
     return rib_footprint_side(square, depth, rib_width, extra_rib_length, max_height);
 }
 
