@@ -214,6 +214,29 @@ std::optional<RackMapProblem> check_rack_map(const std::vector<NozzleInfo> &nozz
     return std::nullopt;
 }
 
+std::vector<int> rack_hotend_capacities(const MachineTopology &topology, const std::vector<NozzleInfo> &nozzle_list)
+{
+    // build_nozzle_list() keeps the topology's order and ends each tool at its last installed nozzle, so the n-th entry
+    // of a tool in the list is the n-th nozzle of that tool in the topology.
+    std::vector<int> capacities(nozzle_list.size(), 0);
+    std::map<int, int> entries_of_tool;
+    for (size_t i = 0; i < nozzle_list.size(); ++i) {
+        const NozzleInfo &nozzle = nozzle_list[i];
+        const int         nth    = entries_of_tool[nozzle.extruder_id]++;
+        if (!nozzle.installed)
+            continue;
+        int addr_id = nth;
+        int seen    = 0;
+        for (const MachineTopology::Nozzle &position : topology.nozzles)
+            if (position.tool == nozzle.extruder_id && seen++ == nth) {
+                addr_id = position.addr_id;
+                break;
+            }
+        capacities[i] = std::max(1, topology.lanes_feeding(nozzle.extruder_id, addr_id));
+    }
+    return capacities;
+}
+
 std::vector<int> add_virtual_rack_hotends(const MachineTopology           &topology,
                                           std::vector<NozzleInfo>         &nozzle_list,
                                           const std::vector<unsigned int> &used_filaments,
@@ -369,6 +392,7 @@ std::vector<std::string> nozzle_diameter_keys_for_filaments(const std::vector<st
 }
 
 std::vector<double> missing_rack_nozzle_diameters(const PrintConfig &print_config, const std::vector<unsigned int> &filament_ids)
+std::vector<double> missing_rack_nozzle_diameters(const MachineTopology &topology, const PrintConfig &print_config, const std::vector<unsigned int> &filament_ids)
 {
     std::vector<double> missing;
     const std::vector<NozzleInfo> rack = build_nozzle_list_from_extruder_nozzles(print_config);
