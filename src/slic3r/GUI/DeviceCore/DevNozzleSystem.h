@@ -222,6 +222,7 @@ using DevAmsSlotId = std::pair<int, int>; // H3C_DATA_LAYER (same as DevDefs.h)
        bool IsMatchingHotendAt(int addr_id, NozzleFlowType flow_type, float diameter) const;
 
        // grouping (drives the MultiNozzleSyncDialog options)
+       bool IsMatchingHotendAt(int addr_id, NozzleFlowType flow_type, float diameter) const;
        const std::vector<DevNozzle> CollectNozzles(int ext_loc, NozzleFlowType flow_type, float diameter = -1.0f) const;
        std::vector<MultiNozzleUtils::NozzleGroupInfo> GetNozzleGroups() const;
 
