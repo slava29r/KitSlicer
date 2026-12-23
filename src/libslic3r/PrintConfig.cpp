@@ -10995,7 +10995,7 @@ def = this->add("wave_overhang_spacing_mode", coEnum);
     def->mode = comAdvanced;
     def->min = 50;
     def->max = 100;
-    def->set_default_value(new ConfigOptionPercent(60));
+    def->set_default_value(new ConfigOptionPercent(75));
 
     def = this->add("akd_max_line_width", coPercent);
     def->label = L("Maximum line width");
@@ -11007,7 +11007,7 @@ def = this->add("wave_overhang_spacing_mode", coEnum);
     def->mode = comAdvanced;
     def->min = 100;
     def->max = 200;
-    def->set_default_value(new ConfigOptionPercent(175));
+    def->set_default_value(new ConfigOptionPercent(160));
 
     def = this->add("akd_max_gap_fill_width", coPercent);
     def->label = L("Maximum gap fill width");
