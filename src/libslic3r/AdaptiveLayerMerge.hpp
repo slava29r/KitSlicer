@@ -13,6 +13,7 @@
 namespace Slic3r {
 
 class Layer;
+class Print;
 class PrintConfig;
 class PrintRegionConfig;
 class PrintObject;
@@ -25,7 +26,10 @@ bool has_extruder_layer_heights(const PrintObject &object);
 bool independent_support_layers(const PrintConfig &config, const SlicingParameters &params);
 double extruder_layer_height_for_filament(const PrintConfig &config, unsigned int filament, double fallback);
 bool has_range_extruder_layer_height(const PrintConfig &config, const PrintRegionConfig &region, unsigned int filament);
-double region_layer_height_for_filament(const PrintConfig &config, const PrintRegionConfig &region, unsigned int filament, double fallback);
+std::vector<int> compatible_rack_height_slots(const PrintConfig &config, unsigned int filament);
+// Send has already checked diameter and flow. Filament is one-based, rack positions are zero-based.
+bool rack_slot_matches_layer_height(const Print &print, unsigned int filament, int slot);
+double region_layer_height_for_filament(const PrintConfig &config, const PrintRegionConfig &region, unsigned int filament, double fallback, double automatic_reference_nozzle = 0., bool *ambiguous = nullptr);
 double extruder_layer_height_grid(const PrintConfig &config, double fallback, const std::vector<unsigned int> &used_filaments);
 std::vector<double> extruder_support_layer_steps(double span, double height, double minimum);
 

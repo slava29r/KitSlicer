@@ -2242,3 +2242,69 @@ TEST_CASE("New filaments in the hotends of a rack printer regroup the print", "[
     REQUIRE_FALSE(Test::gcode(print).empty());
     CHECK(print.get_filament_nozzle_maps() == std::vector<int>{2, 5, 6});
 }
+
+TEST_CASE("A partial rack assignment pins only the filament with different candidate heights", "[MultiDiameter][ExtruderLayerHeight]")
+{
+    const bool two_decimals = GENERATE(false, true);
+    DynamicPrintConfig config = p3c_config(two_decimals ? std::vector<std::string>{"0.40", "0.60"} : std::vector<std::string>{"0.4", "0.6"});
+    // The healthy high-flow slot is a second standard 0.4 nozzle for this job.
+    auto &diameters = config.option<ConfigOptionFloats>("extruder_nozzle_diameter")->values;
+    auto &types = config.option<ConfigOptionEnumsGeneric>("extruder_nozzle_volume_type")->values;
+    const auto &slots = config.option<ConfigOptionInts>("extruder_nozzle_slot")->values;
+    const auto it = std::find(slots.begin(), slots.end(), 3);
+    REQUIRE(it != slots.end());
+    const auto row = size_t(it - slots.begin());
+    diameters[row] = 0.4;
+    types[row] = nvtStandard;
+    config.option<ConfigOptionFloats>("extruder_layer_height", true)->values = {0.16, 0., 0., 0.20};
+    Print print;
+    Model model;
+    two_parts(print, model, config);
+    CHECK_THAT(print.validate().string, Catch::Matchers::ContainsSubstring("Assign a rack slot to filament 1"));
+    config.option<ConfigOptionEnum<FilamentMapMode>>("filament_map_mode", true)->value = fmmNozzleManual;
+    config.option<ConfigOptionInts>("filament_nozzle_map", true)->values = {3, -1};
+    print.apply(model, config);
+    REQUIRE(print.validate().string.empty());
+    REQUIRE_FALSE(Test::gcode(print).empty());
+    CHECK(print.get_filament_nozzle_maps() == std::vector<int>{3, 2});
+    CHECK(rack_slot_matches_layer_height(print, 1, 3));
+    CHECK_FALSE(rack_slot_matches_layer_height(print, 1, 0));
+
+    // The automatic height of the other 0.4 nozzle is equivalent to the explicit 0.20 mm.
+    config.option<ConfigOptionFloats>("extruder_layer_height")->values[0] = 0.;
+    print.apply(model, config);
+    REQUIRE(print.validate().string.empty());
+    CHECK(rack_slot_matches_layer_height(print, 1, 0));
+}
+
+TEST_CASE("Automatic rack grouping matches loaded spools around a fixed hotend", "[MultiDiameter][ExtruderLayerHeight]")
+{
+    auto config = p3c_config({"0.4", "0.4"});
+    // Slots 0, 2 and 3 are interchangeable. Slot 1 is empty.
+    config.option<ConfigOptionFloats>("extruder_nozzle_diameter")->values[1] = 0.4;
+    config.option<ConfigOptionFloats>("extruder_nozzle_diameter")->values[2] = 0.4;
+    config.option<ConfigOptionEnumsGeneric>("extruder_nozzle_volume_type")->values[2] = nvtStandard;
+    config.option<ConfigOptionEnum<FilamentMapMode>>("filament_map_mode", true)->value = fmmNozzleManual;
+    config.option<ConfigOptionInts>("filament_nozzle_map", true)->values = {2, -1};
+    config.option<ConfigOptionStrings>("filament_colour")->values = {"#FF0000", "#FFFFFF"};
+
+    Print print;
+    Model model;
+    two_parts(print, model, config);
+    FilamentGroupUtils::NozzleLoadedFilamentInfo spool;
+    spool.valid = true;
+    spool.is_support = false;
+    spool.type = "PLA";
+    spool.color = FilamentGroupUtils::Color("#FFFFFF");
+    // Moving the white spool must regroup only the unassigned filament.
+    for (int slot : {3, 0}) {
+        spool.nozzle_id = slot;
+        print.set_nozzle_loaded_filament_info({spool});
+        print.apply(model, config);
+        REQUIRE(print.validate().string.empty());
+        REQUIRE_FALSE(Test::gcode(print).empty());
+        CHECK(print.get_filament_nozzle_maps() == std::vector<int>{2, slot});
+        CHECK(print.config().filament_nozzle_map.values == std::vector<int>{2, -1});
+        CHECK(print.apply(model, config) == PrintBase::APPLY_STATUS_UNCHANGED);
+    }
+}
