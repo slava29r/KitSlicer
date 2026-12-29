@@ -3410,6 +3410,7 @@ static int shell_layers_on_grid(const PrintObject &object, const PrintRegionConf
         return layers;
     const unsigned int filament = top ? config.top_surface_filament_id.value : config.bottom_surface_filament_id.value;
     const double height = region_layer_height_for_filament(object.print()->config(), config, filament, object.config().layer_height.value);
+    const double height = region_layer_height_for_filament(*object.print(), config, filament, object.config().layer_height.value, object.slicing_parameters().automatic_reference_nozzle);
     const double grid = object.slicing_parameters().layer_height;
     return top ? int(std::ceil(layers * height / grid - EPSILON)) :
                  1 + int(std::ceil((layers - 1) * height / grid - EPSILON));
@@ -5568,6 +5569,10 @@ SlicingParameters PrintObject::compute_slicing_parameters(double single_diameter
                                                                    layer_grid_subdivision(this->print()->full_print_config()),
                                                                    multiplier, &layer_filaments, this->model_object(), this->print()->m_range_layer_height_grid,
                                                                    single_diameter_layering_nozzle);
+          m_slicing_params = SlicingParameters::create_from_config(*this->print(), m_config, object_height,
+                                                                   this->object_extruders(), shrinkage_compensation, &layer_filaments, nullptr, this->print()->m_range_layer_height_grid, 0,
+                                                                   single_diameter_layering_nozzle, layer_grid_nozzle_diameter(this->print()->full_print_config()),
+                                                                   layer_grid_subdivision(this->print()->full_print_config()));
           // Populate belt floor parameters into slicing params for support clipping.
           m_slicing_params.belt_floor_shear_factor = belt_floor.shear_factor;
           m_slicing_params.belt_floor_from_axis    = belt_floor.from_axis;

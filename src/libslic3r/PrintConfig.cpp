@@ -194,6 +194,22 @@ double chosen_nozzle_diameter(const std::vector<std::string>& filament_diameter_
     if (selected.empty() || selected.find(';') != std::string::npos)
         return 0.;
     return std::max(0., string_to_double_decimal_point(selected));
+int nozzle_index_for_filament(const PrintConfig &config, int filament_id, bool assigns_tools)
+{
+    if (filament_id <= 0)
+        return 0;
+    if (config.nozzle_diameter.size() == 1)
+        return 1;
+    if (size_t(filament_id) > config.filament_map.size())
+        return filament_id;
+    const bool manual = config.filament_map_mode == fmmManual || config.filament_map_mode == fmmNozzleManual;
+    if (assigns_tools || (manual && std::any_of(config.extruder_layer_height.values.begin(), config.extruder_layer_height.values.end(),
+                                                [](double height) { return height > 0.; }))) {
+        const int mapped = starting_extruder_for_filament(config, filament_id);
+        if (mapped > 0 && size_t(mapped) <= config.nozzle_diameter.size())
+            return mapped;
+    }
+    return filament_id;
 }
 
 double nozzle_diameter_for_filament(const PrintConfig& config, int filament_id, bool assigns_tools)
@@ -213,6 +229,18 @@ double nozzle_diameter_for_filament(const PrintConfig& config, int filament_id, 
         filament_id >= 1 && static_cast<size_t>(filament_id - 1) < config.filament_map.size())
         extruder = starting_extruder_for_filament(config, filament_id);
     return config.nozzle_diameter.get_at(extruder - 1);
+    // Multi nozzle diameter mode: the filament's chosen nozzle diameter wins. The map is only filled
+    // in that mode; an empty or multi-valued ("0.4;0.6") entry means not chosen.
+    if (filament_id >= 1) {
+        const auto &selected = config.filament_diameter_map.values;
+        const size_t idx = size_t(filament_id - 1);
+        if (idx < selected.size() && !selected[idx].empty() && selected[idx].find(';') == std::string::npos) {
+            const double diameter = string_to_double_decimal_point(selected[idx]);
+            if (diameter > 0.)
+                return diameter;
+        }
+    }
+    return config.nozzle_diameter.get_at(nozzle_index_for_filament(config, filament_id, assigns_tools) - 1);
 }
 
 float nozzle_diameter_for_filament(const ConfigBase &config, unsigned int filament_id)
