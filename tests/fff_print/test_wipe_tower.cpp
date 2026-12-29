@@ -1178,6 +1178,21 @@ TEST_CASE("The multimaterial prime tower prints its brim in the wall filament wi
     const std::set<unsigned int> brim = tower_printed_brim_filaments(data, false);
     REQUIRE_FALSE(brim.empty());
     CHECK(brim.size() == 1);
+    // The shell ring and the core must not overlap: the core rows lie in the
+    // hole inside the shell, on the bed, not through the shell's first-layer loops.
+    for (const std::vector<WipeTower::ToolChangeResult> &layer : data.tool_changes) {
+        if (tower_layer_is_sparse(layer))
+            continue;
+        const std::map<unsigned int, ToolBand> bands = tower_layer_bands(layer, data.width, data.depth);
+        REQUIRE(bands.size() == 2);
+        const ToolBand &first  = bands.begin()->second;
+        const ToolBand &second = std::next(bands.begin())->second;
+        const bool first_is_shell = first.farthest < second.farthest;
+        if (first_is_shell)
+            CHECK(first.farthest < second.nearest);
+        else
+            CHECK(second.farthest < first.nearest);
+    }
     const std::string gcode_str = gcode(print);
     CHECK_THAT(gcode_str, Catch::Matchers::ContainsSubstring("PURGE_INTO_BRIM_START"));
 }

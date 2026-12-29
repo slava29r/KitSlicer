@@ -2502,7 +2502,18 @@ void WipeTower2::prepare_purge_into_brim(WipeTowerWriter2 &writer)
     std::vector<Polygon> &base = m_purge_brim_loops[inner_tool];
     base.push_back(outline);
     Polygon cur = outline;
+    // In the multimaterial tower the inner loops are the shell ring only: stop
+    // before the core box, leaving a hole for the core material to lie on the
+    // bed instead of printing through the shell's first-layer loops.
+    float inner_limit = -1.f;
+    if (m_mm_active && m_layer_info != m_plan.end()) {
+        const float outer_depth = m_layer_info->depth + m_perimeter_width;
+        inner_limit = unscaled<float>(mm_core_box(outer_depth).ld.x());
+    }
+    float inset = 0.f;
     for (int guard = 0; guard < 400; ++guard) {
+        if (inner_limit >= 0.f && inset + spacing >= inner_limit - WT_EPSILON)
+            break;
         Polygons inner = offset(cur, -scale_(spacing));
         if (inner.empty())
             break;
@@ -2511,6 +2522,7 @@ void WipeTower2::prepare_purge_into_brim(WipeTowerWriter2 &writer)
             break;
         base.push_back(next);
         cur = std::move(next);
+        inset += spacing;
     }
 
     m_wipe_tower_brim_width_real = std::max(0.f, width_done);
@@ -3039,8 +3051,14 @@ void WipeTower2::mm_plan_tower()
     float shell_length = 0.f, core_length = 0.f;
     for (const WipeTowerInfo& layer : m_plan) {
         float shell_volume = 0.f, core_volume = 0.f;
-        for (const WipeTowerInfo::ToolChange& tch : layer.tool_changes)
-            (tch.new_tool == m_mm_shell_tool ? shell_volume : core_volume) += tch.wipe_volume;
+        for (const WipeTowerInfo::ToolChange& tch : layer.tool_changes) {
+            // Each material must be able to absorb at least its minimum purge on
+            // the draft tower, even when the toolchange itself purges less.
+            float volume = tch.wipe_volume;
+            if (tch.new_tool < m_filpar.size())
+                volume = std::max(volume, m_filpar[tch.new_tool].filament_minimal_purge_on_wipe_tower);
+            (tch.new_tool == m_mm_shell_tool ? shell_volume : core_volume) += volume;
+        }
         shell_length = std::max(shell_length, volume_to_length(shell_volume, m_perimeter_width, layer.height));
         core_length  = std::max(core_length, volume_to_length(core_volume, m_perimeter_width, layer.height) / m_extra_flow);
     }
@@ -3291,7 +3309,11 @@ void WipeTower2::mm_generate_layer(const WipeTowerInfo& layer, std::vector<WipeT
         const int   done  = shell ? m_mm_shell_loops_done : m_mm_core_rows_done;
         const int   total = shell ? m_mm_shell_loops : mm_core_row_count(outer_depth);
         // The incoming filament has not just been changed to, so it has no purge to place here.
-        const float purge = i == 0 ? 0.f : layer.tool_changes[i - 1].wipe_volume;
+        // Otherwise the region must absorb at least the filament's minimum purge
+        // on the draft tower, even when this toolchange purges less.
+        float purge = i == 0 ? 0.f : layer.tool_changes[i - 1].wipe_volume;
+        if (i > 0 && order[i] < m_filpar.size())
+            purge = std::max(purge, m_filpar[order[i]].filament_minimal_purge_on_wipe_tower);
         const int   units = i == (shell ? shell_last : core_last) ?
                                 total - done :
                                 mm_units_for_volume(shell, purge, done, outer_depth, layer.height);
