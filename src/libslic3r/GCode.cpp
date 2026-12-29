@@ -1091,7 +1091,7 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
     std::string WipeTowerIntegration::tower_height_tag(GCode &gcodegen, const WipeTower::ToolChangeResult &tcr,
                                                        const std::string &tcr_gcode) const
     {
-        const std::string tag = ";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height);
+        const std::string tag = ";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height, gcodegen.writer().is_bbl_printers());
         if (! m_sparse_layers_combined || std::abs(gcodegen.m_last_height - tcr.layer_height) <= EPSILON ||
             tcr_gcode.find(tag) != std::string::npos)
             return {};
@@ -1180,7 +1180,9 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         // over the tower - which is what the is_finish_first travel above does. Otherwise the nozzle
         // is still over the model and this descent would drive it into the print, so defer it to the
         // re-descents below, which run after the travel to the tower.
-        const bool defer_compacted_descend = m_sparse_layers_skipped
+        // A layer joined to the tower layer below descends to it the same way, by less than a layer.
+        const bool joined_below_layer      = m_layer_joined && !tcr.priming && (current_z - z) > EPSILON;
+        const bool defer_compacted_descend = (m_sparse_layers_skipped || joined_below_layer)
             && !tcr.priming && !tcr.is_finish_first && (current_z - z) > EPSILON;
         if (!is_approx(z, current_z) && !defer_compacted_descend) {
             gcode += gcodegen.writer().retract();
@@ -1189,7 +1191,7 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         }
         // Tower compacted below the object, so any extrusion emitted without an explicit z has to be
         // pulled back down to it first.
-        const bool compacted_below_object = m_sparse_layers_skipped && z >= 0. && (tcr.print_z - z) > EPSILON;
+        const bool compacted_below_object = (m_sparse_layers_skipped && z >= 0. && (tcr.print_z - z) > EPSILON) || joined_below_layer;
 
         // Process the end filament gcode.
         bool        add_change_filament_624 = false;
@@ -2379,6 +2381,8 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
 #define EXTRUDER_CONFIG(OPT) m_config.OPT.get_at(m_writer.filament()->extruder_id())
 #define FILAMENT_CONFIG(OPT) m_config.OPT.get_at(get_filament_config_index(m_writer.filament()->id()))
 #define NOZZLE_CONFIG(OPT) m_config.OPT.get_at(get_nozzle_config_index(m_writer.filament()->id()))
+// Speed of FEATURE (FEATURE_speed, or FEATURE_volumetric_flow with volumetric speeds) for a path of the given flow.
+#define FEATURE_SPEED(FEATURE, MM3_PER_MM) feature_speed(NOZZLE_CONFIG(FEATURE##_speed), m_config.FEATURE##_volumetric_flow, MM3_PER_MM)
 
 void GCode::PlaceholderParserIntegration::reset()
 {
@@ -5560,8 +5564,13 @@ void GCode::process_layers(
             const std::pair<coordf_t, std::vector<LayerToPrint>>& layer = layers_to_print[precomputed.index];
             const LayerTools& layer_tools = tool_ordering.tools_for_layer(layer.first);
             print.set_status(80, Slic3r::format(_(L("Generating G-code: layer %1%")), std::to_string(precomputed.index + 1)));
-            if (m_wipe_tower && layer_tools.has_wipe_tower)
-                m_wipe_tower->next_layer();
+            // A layer that joined the tower layer below continues it.
+            if (m_wipe_tower && layer_tools.has_wipe_tower) {
+                if (layer_tools.joins_wipe_tower_layer_below())
+                    m_wipe_tower->join_layer();
+                else
+                    m_wipe_tower->next_layer();
+            }
             //BBS
             check_placeholder_parser_failed();
             print.throw_if_canceled();
@@ -10028,6 +10037,17 @@ std::string GCode::_extrude_uninterrupted(const ExtrusionPath &path, const std::
     if (pieces.size() < 2)
         return this->_extrude_piece(path, path_description, speed);
     std::string gcode;
+    for (size_t i = 0; i < pieces.size(); ++ i) {
+        m_belt_uncut_line_lengths = &uncut_line_lengths[i];
+        gcode += this->_extrude_piece(pieces[i], path_description, speed);
+    }
+    m_belt_uncut_line_lengths = nullptr;
+    return gcode;
+}
+
+std::string GCode::wave_temp_restore_gcode()
+{
+    std::string gcode;
     if (m_wave_temp_tool >= 0) {
         if (m_writer.filament() != nullptr && int(m_writer.filament()->id()) == m_wave_temp_tool && m_wave_temp_restore > 0)
             gcode = m_writer.set_temperature(m_wave_temp_restore, false, m_wave_temp_tool);
@@ -10036,7 +10056,164 @@ std::string GCode::_extrude_uninterrupted(const ExtrusionPath &path, const std::
     return gcode;
 }
 
-std::string GCode::_extrude(const ExtrusionPath &path, const std::string &path_description, double speed)
+double GCode::extrusion_mm3_per_mm(const ExtrusionPath &path, bool on_first_layer) const
+{
+    const bool sloped = dynamic_cast<const ExtrusionPathSloped*>(&path) != nullptr;
+    // Effective flow = Geometric volume * print flow ratio * filament flow ratio * role-based-flow-ratios
+    double _mm3_per_mm = path.mm3_per_mm * this->config().print_flow_ratio;
+    _mm3_per_mm *= FILAMENT_CONFIG(filament_flow_ratio);
+
+    if (path.role() == erTopSolidInfill) {
+        _mm3_per_mm *= NOZZLE_CONFIG(top_solid_infill_flow_ratio);
+    } else if (path.role() == erBottomSurface) {
+        _mm3_per_mm *= m_config.bottom_solid_infill_flow_ratio;
+    } else if (path.role() == erInternalBridgeInfill) {
+        _mm3_per_mm *= m_config.internal_bridge_flow;
+    } else if (path.role() == erBrim) {
+        _mm3_per_mm *= m_config.brim_flow_ratio;
+    } else if (sloped) {
+        _mm3_per_mm *= m_config.scarf_joint_flow_ratio;
+    }
+
+    if (m_config.set_other_flow_ratios) {
+        if (path.role() == erExternalPerimeter) {
+            _mm3_per_mm *= m_config.outer_wall_flow_ratio;
+        } else if (path.role() == erPerimeter) {
+            _mm3_per_mm *= m_config.inner_wall_flow_ratio;
+        } else if (path.role() == erOverhangPerimeter) {
+            _mm3_per_mm *= m_config.overhang_flow_ratio;
+        } else if (path.role() == erInternalInfill) {
+            _mm3_per_mm *= m_config.sparse_infill_flow_ratio;
+        } else if (path.role() == erSolidInfill) {
+            _mm3_per_mm *= m_config.internal_solid_infill_flow_ratio;
+        } else if (path.role() == erGapFill) {
+            _mm3_per_mm *= m_config.gap_fill_flow_ratio;
+        } else if (path.role() == erSupportMaterial) { // Should this condition also cover erSupportTransition?
+            _mm3_per_mm *= m_config.support_flow_ratio;
+        } else if (path.role() == erSupportMaterialInterface) {
+            _mm3_per_mm *= m_config.support_interface_flow_ratio;
+        }
+
+        // Additionally, adjust the value if we are on the first layer (except for brims and skirts)
+        if (on_first_layer && (path.role() != erBrim && path.role() != erSkirt)) {
+            _mm3_per_mm *= m_config.first_layer_flow_ratio;
+        }
+    }
+
+    // Mixed-color sublayer: scale the flow down to the sub-layer's share of the layer height.
+    if (m_sub_layer_flow_ratio > 0.0)
+        _mm3_per_mm *= m_sub_layer_flow_ratio;
+    return _mm3_per_mm;
+}
+
+
+double GCode::feature_speed(double speed, const ConfigOptionFloatsOrPercentsNullable &volumetric_flow, double mm3_per_mm) const
+{
+    // Orca: calibrations set linear speeds, and a path that extrudes nothing has no flow to divide by.
+    if (!m_config.enable_volumetric_speeds || m_print->calib_mode() != CalibMode::Calib_None || mm3_per_mm <= 0.)
+        return speed;
+    const double max_volumetric_speed = FILAMENT_CONFIG(filament_max_volumetric_speed);
+    return volumetric_flow.get_at(get_nozzle_config_index(m_writer.filament()->id())).get_abs_value(max_volumetric_speed) / mm3_per_mm;
+}
+
+double GCode::volumetric_speed_limit(ExtrusionRole role) const
+{
+    const double max_volumetric_speed          = FILAMENT_CONFIG(filament_max_volumetric_speed);
+    const double max_external_volumetric_speed = FILAMENT_CONFIG(filament_max_external_volumetric_speed);
+    // Orca: visible features are outer walls, what prints at the external bridge speed, and top surfaces this layer does not iron.
+    const bool visible = role == erExternalPerimeter || role == erOverhangPerimeter || role == erBridgeInfill ||
+                         (role == erTopSolidInfill && m_layer != nullptr &&
+                          Layer::choose_ironing_extruder(m_config, m_config.spiral_mode.value, m_layer->upper_layer == nullptr) < 0);
+    if (max_external_volumetric_speed <= 0. || !visible || m_print->calib_mode() != CalibMode::Calib_None)
+        return max_volumetric_speed;
+    return max_volumetric_speed > 0. ? std::min(max_volumetric_speed, max_external_volumetric_speed) : max_external_volumetric_speed;
+}
+
+Vec3d GCode::path_slicing_point(const ExtrusionPath &path) const
+{
+    return {unscale<double>(path.first_point().x()), unscale<double>(path.first_point().y()),
+            m_layer ? m_layer->print_z : (m_belt_brim_z ? *m_belt_brim_z : 0.0)};
+}
+
+
+bool GCode::belt_path_height(const ExtrusionPath &path, const Point3 &p, double &height_mm) const
+{
+    // A belt brim apron band has no Layer of its own, so it publishes its Z through
+    // m_belt_brim_z; without that the belt would be probed at Z=0 and the apron
+    // misjudged for fan and speed.
+    const double z = m_layer ? m_layer->print_z : (m_belt_brim_z ? *m_belt_brim_z : 0.0);
+    const Vec3d  point(unscale<double>(p.x()), unscale<double>(p.y()), path.z_contoured ? z + unscale<double>(p.z()) : z);
+    if (! this->belt_height_above_floor(point, height_mm, path.width))
+        return false;
+    // The brim's lines are as wide as the bands are far apart, not as the bead they lay.
+    if (path.role() == erBrim)
+        height_mm = 0.;
+    return true;
+}
+
+ExtrusionPaths GCode::belt_cut_at_band_edges(const ExtrusionPath &path, std::vector<std::vector<double>> &uncut_line_lengths) const
+{
+    ExtrusionPaths pieces;
+    // A sloped seam carries its slope along it, and a contoured path scales each line's
+    // extrusion by the Z offset at the line's end, which a cut would move; both are judged
+    // whole.
+    if (! m_config.belt_printer.value || path.z_contoured || dynamic_cast<const ExtrusionPathSloped*>(&path) != nullptr)
+        return pieces;
+    // Band 0 is the first layer as on_first_layer() has it, band k > 0 the heights the ramp
+    // gives step k (effective_layer_index_for_point()), the last one everything above it.
+    const double first    = m_config.initial_layer_print_height.value;
+    const double band     = this->first_layer_band_mm();
+    const int    last     = std::max(1, m_config.slow_down_layers.value);
+    auto         band_of  = [this, first, last](double h) {
+        return h <= first + EPSILON ? 0 : std::clamp(this->belt_band_index(h), 1, last);
+    };
+    auto         band_top = [first, band](int k) { return k == 0 ? first : (k + 1) * band; };
+    const Points3 &points = path.polyline.points;
+    double         h_prev;
+    if (points.size() < 2 || ! this->belt_path_height(path, points.front(), h_prev))
+        return pieces;
+    int                 band_prev = band_of(h_prev);
+    Points3             current{ points.front() };
+    std::vector<double> current_lengths;
+    auto                extend = [&current, &current_lengths](const Point3 &p, double uncut_length) {
+        if (p != current.back()) {
+            current.push_back(p);
+            current_lengths.push_back(uncut_length);
+        }
+    };
+    for (size_t i = 1; i < points.size(); ++ i) {
+        double h;
+        this->belt_path_height(path, points[i], h);
+        const int    band_i = band_of(h);
+        const double length = unscale<double>((points[i] - points[i - 1]).cast<double>().norm());
+        // Cut at each edge the segment crosses.  The belt is a plane, so the height is
+        // linear along the segment.
+        for (int k = band_prev; k != band_i; k += band_i > band_prev ? 1 : -1) {
+            const double edge  = band_top(band_i > band_prev ? k : k - 1);
+            const double t     = std::clamp((edge - h_prev) / (h - h_prev), 0., 1.);
+            const Vec3d  cut   = points[i - 1].cast<double>() + t * (points[i] - points[i - 1]).cast<double>();
+            const Point3 cut_point(cut.x(), cut.y(), cut.z());
+            extend(cut_point, length);
+            if (current.size() > 1) {
+                pieces.emplace_back(Polyline3(current), path);
+                uncut_line_lengths.emplace_back(std::move(current_lengths));
+            }
+            current = { cut_point };
+            current_lengths.clear();
+        }
+        extend(points[i], length);
+        h_prev    = h;
+        band_prev = band_i;
+    }
+    if (! pieces.empty() && current.size() > 1) {
+        pieces.emplace_back(Polyline3(current), path);
+        uncut_line_lengths.emplace_back(std::move(current_lengths));
+    }
+    return pieces;
+}
+
+
+std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &path_description, double speed)
 {
     std::string gcode;
 
@@ -10477,6 +10654,7 @@ std::string GCode::_extrude(const ExtrusionPath &path, const std::string &path_d
     // Supports and the other unmeasured roles get none: the preview shows them as N/A.
     const bool emit_overhangs = m_config.gcode_overhangs && GCodeProcessor::measures_overhang(path.role());
 
+    const double max_volumetric_speed = volumetric_speed_limit(path.role());
     const bool need_overhang_detection = NOZZLE_CONFIG(enable_overhang_speed) ||
         (FILAMENT_CONFIG(enable_overhang_bridge_fan) && m_enable_cooling_markers);
 
@@ -12654,7 +12832,7 @@ int GCode::belt_layer_past_first_layer_band(const Layer *object_layer) const
     return min_height >= this->first_layer_band_mm() - EPSILON ? 1 : 0;
 }
 
-bool GCode::belt_height_above_floor(const Vec3d &point_slicing_mm, double &height_mm) const
+bool GCode::belt_height_above_floor(const Vec3d &point_slicing_mm, double &height_mm, double width) const
 {
     // The owning object, which is what carries the belt description.  During
     // object-brim and coincident-apron emission m_layer still points at whichever
@@ -12678,7 +12856,7 @@ bool GCode::belt_height_above_floor(const Vec3d &point_slicing_mm, double &heigh
     // horizontal slabs in the sliced frame, so the slab holding the material that
     // rests on the belt at this point is the one within one layer height of it.
     // A perpendicular measure would shrink the band by 1/cos(tilt).
-    height_mm = point_slicing_mm.z() - floor_z;
+    height_mm = point_slicing_mm.z() - floor_z - 0.5 * width * std::abs(sp.belt_floor_shear_factor);
     return true;
 }
 

@@ -6248,6 +6248,9 @@ void Print::_make_wipe_tower()
 {
     m_wipe_tower_data.clear();
 
+    const unsigned int number_of_extruders = (unsigned int)(m_config.filament_colour.values.size());
+    const bool is_wipe_tower_type2 = this->wipe_tower_type() == WipeTowerType::Type2;
+
     const PurgeTower &tower = this->purge_tower();
     // Let the ToolOrdering class know there will be initial priming extrusions at the start of the print.
     m_wipe_tower_data.tool_ordering = ToolOrdering(*this, (unsigned int) -1, tower.primes_every_extruder());
@@ -6295,7 +6298,7 @@ void Print::_make_wipe_tower()
     if (!is_wipe_tower_type2) {
         // in BBL machine, wipe tower is only use to prime extruder. So just use a global wipe volume.
         WipeTower wipe_tower(m_config, m_plate_index, m_origin, m_wipe_tower_data.tool_ordering.first_extruder(),
-                             m_wipe_tower_data.tool_ordering.empty() ? 0.f : m_wipe_tower_data.tool_ordering.back().print_z, m_wipe_tower_data.tool_ordering.all_extruders());
+                             m_wipe_tower_data.tool_ordering.empty() ? 0.f : m_wipe_tower_data.tool_ordering.back().print_z, m_wipe_tower_data.tool_ordering.all_extruders(), this->is_BBL_printer());
         // Orca: the tower's first-layer flow follows the user's first-layer flow ratio (BBS reads
         // its initial_layer_flow_ratio here — STUDIO-14254; first_layer_flow_ratio is Orca's analog,
         // default 1.0 in both). Honor the set_other_flow_ratios gate that governs the option
@@ -6333,7 +6336,7 @@ void Print::_make_wipe_tower()
         wipe_tower.set_shared_print_bed(this->get_extruder_shared_printable_polygon());
         // Set the extruder & material properties at the wipe tower object.
         for (size_t i = 0; i < number_of_extruders; ++i)
-            wipe_tower.set_extruder(i, m_config);
+            wipe_tower.set_extruder(i, m_config, i);
 
         // BBS: remove priming logic
         // m_wipe_tower_data.priming = Slic3r::make_unique<std::vector<WipeTower::ToolChangeResult>>(
@@ -6618,7 +6621,7 @@ void Print::_make_wipe_tower()
                                                         float(m_config.prime_tower_width), float(m_config.prime_tower_width),
                                                         float(std::max(0., m_config.prime_tower_brim_width.value)));
 
-                WipeTower2 wipe_tower(m_config, m_default_region_config, m_plate_index, m_origin, wipe_volumes, filament);
+                WipeTower2 wipe_tower(m_config, m_default_region_config, m_plate_index, m_origin, wipe_volumes, filament, this->is_BBL_printer());
                 wipe_tower.set_sparse_layers_skipped(wipe_tower_sparse_layers_skipped(m_config));
                 wipe_tower.set_independent_tower(true);
                 for (size_t i = 0; i < number_of_extruders; ++i)
@@ -6769,7 +6772,7 @@ void Print::_make_wipe_tower()
         } else {
         // Initialize the wipe tower.
         WipeTower2 wipe_tower(m_config, m_default_region_config, m_plate_index, m_origin, wipe_volumes,
-                              m_wipe_tower_data.tool_ordering.first_extruder());
+                              m_wipe_tower_data.tool_ordering.first_extruder(), this->is_BBL_printer());
         if (m_config.prime_tower_purge_into_brim)
             wipe_tower.set_sparse_layers_skipped(true);
 

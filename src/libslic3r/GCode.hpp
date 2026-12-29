@@ -154,7 +154,9 @@ public:
     }
 
     std::string prime(GCode &gcodegen);
-    void next_layer() { ++ m_layer_idx; m_tool_change_idx = 0; }
+    void next_layer() { ++ m_layer_idx; m_tool_change_idx = 0; m_layer_joined = false; }
+    // The next object layer joined the current tower layer, so its purges print down at that layer's z.
+    void join_layer() { m_layer_joined = true; }
     std::string tool_change(GCode &gcodegen, int extruder_id, bool finish_layer);
     bool is_empty_wipe_tower_gcode(GCode &gcodegen, int extruder_id, bool finish_layer);
     std::string finalize(GCode &gcodegen);
@@ -242,6 +244,7 @@ private:
     int                                                          m_layer_idx;
     int                                                          m_tool_change_idx;
     double                                                       m_last_wipe_tower_print_z;
+    bool                                                         m_layer_joined = false;
 
     // BBS
     Vec3d                                                        m_plate_origin;
@@ -963,6 +966,14 @@ protected:
     ExtrusionRole                       m_last_notgapfill_extrusion_role;
     // Support for G-Code Processor
     float                               m_last_height{ 0.0f };
+    // Orca: the last extruded wall is an outer wall with retract_after_outer_wall on,
+    // so the next travel ignores the retraction threshold
+    bool                                m_retract_after_last_path { false };
+    // Orca: the next extruded path starts an outer wall on an overhang; tag it for the preview.
+    bool                                m_outer_overhang_tag_pending{false};
+    // For a path cut at the edges of the bands above a belt (see _extrude()), the length, mm,
+    // of the uncut line each of its lines comes from; null for any other path.
+    const std::vector<double> *m_belt_uncut_line_lengths{nullptr};
     float                               m_last_layer_z{ 0.0f };
     float                               m_max_layer_z{ 0.0f };
     float                               m_last_width{ 0.0f };
@@ -1126,6 +1137,9 @@ protected:
 
     // The last extrusion segment was inside the belt's first-layer fan band (see _extrude()).
     bool m_belt_in_band{false};
+    // The path that the travel being emitted leads to, for the writer's first-layer test on a
+    // belt; null for any other travel.
+    const ExtrusionPath *m_belt_travel_target{nullptr};
 
     std::set<unsigned int>                  m_initial_layer_extruders;
     std::vector<std::vector<unsigned int>>  m_sorted_layer_filaments;
@@ -1162,9 +1176,9 @@ protected:
     // supplied slicing-frame point (its height above the belt); otherwise we
     // delegate to the legacy per-layer test.  This is the entry point used by
     // per-path call sites in _extrude.
-    bool on_first_layer(const Vec3d &point_slicing_mm) const {
+    bool on_first_layer(const Vec3d &point_slicing_mm, double width = 0.) const {
         double h;
-        if (this->belt_height_above_floor(point_slicing_mm, h))
+        if (this->belt_height_above_floor(point_slicing_mm, h, width))
             return h <= m_config.initial_layer_print_height.value + EPSILON;
         return on_first_layer();
     }
@@ -1173,11 +1187,14 @@ protected:
     // first_layer_band_mm() units; otherwise it is the legacy slicing layer index.
     int effective_layer_index_for_point(const Vec3d &point_slicing_mm) const {
         double h;
-        if (this->belt_height_above_floor(point_slicing_mm, h)) {
-            const double lh = this->first_layer_band_mm();
-            return h <= 0. ? 0 : int(std::floor(h / lh));
-        }
+        if (this->belt_height_above_floor(point_slicing_mm, h))
+            return this->belt_band_index(h);
         return on_first_layer() ? 0 : layer_id();
+    }
+
+    // The effective layer index of a height above the belt.
+    int belt_band_index(double height_mm) const {
+        return height_mm <= 0. ? 0 : int(std::floor(height_mm / this->first_layer_band_mm()));
     }
 
     // Band thickness for the *effective layer index*: one first layer height, so
@@ -1194,7 +1211,12 @@ protected:
     // parameters (belt_floor_shear_factor / _from_axis / _z_shift) -- the same
     // description the support generator uses, independent of every remap and
     // back-transform.
-    bool belt_height_above_floor(const Vec3d &point_slicing_mm, double &height_mm) const;
+    bool belt_height_above_floor(const Vec3d &point_slicing_mm, double &height_mm, double width = 0.) const;
+    // Height above the belt of a point of `path` on the layer being emitted, with the nozzle
+    // over the path's bead and the Z offset of a contoured path; false when this is not a belt
+    // print.  A brim line rests on the belt by construction, however narrow the spacing of the
+    // bands makes its bead, so it is at 0.
+    bool belt_path_height(const ExtrusionPath &path, const Point3 &p, double &height_mm) const;
     // 1 / 0 / -1: the object layer is entirely past the first-layer band above the
     // belt / reaches into it / the belt surface is not known for it.
     int  belt_layer_past_first_layer_band(const Layer *object_layer) const;

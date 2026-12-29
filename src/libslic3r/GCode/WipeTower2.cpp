@@ -3156,7 +3156,7 @@ WipeTower::ToolChangeResult WipeTower2::mm_region_layer(int units)
     const bool   first_layer = is_first_layer();
     const float  outer_depth = m_layer_info->depth + m_perimeter_width;
 
-    WipeTowerWriter2 writer(m_layer_height, m_perimeter_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting);
+    WipeTowerWriter2 writer(m_layer_height, m_perimeter_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting, m_bbl_tags);
     writer.set_extrusion_flow(m_extrusion_flow)
           .set_z(m_z_pos)
           .set_initial_tool(m_current_tool)
@@ -3192,7 +3192,7 @@ WipeTower::ToolChangeResult WipeTower2::mm_tool_change(size_t new_tool, int unit
                                            m_wipe_tower_width - m_perimeter_width, outer_depth - m_perimeter_width) :
                 mm_core_box(outer_depth);
 
-    WipeTowerWriter2 writer(m_layer_height, m_perimeter_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting);
+    WipeTowerWriter2 writer(m_layer_height, m_perimeter_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting, m_bbl_tags);
     writer.set_extrusion_flow(m_extrusion_flow)
           .set_z(m_z_pos)
           .set_initial_tool(m_current_tool)
@@ -3202,7 +3202,7 @@ WipeTower::ToolChangeResult WipeTower2::mm_tool_change(size_t new_tool, int unit
           .comment_with_value(" toolchange #", m_num_tool_changes + 1)
           .append("; material : " + m_filpar[m_current_tool].material + " -> " + m_filpar[new_tool].material + "\n")
           .append(";--------------------\n")
-          .append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_Start) + "\n");
+          .append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_Start, m_bbl_tags) + "\n");
 
     writer.speed_override_backup();
     writer.speed_override(100);
@@ -3224,7 +3224,7 @@ WipeTower::ToolChangeResult WipeTower2::mm_tool_change(size_t new_tool, int unit
     if (!purged_in_brim && !purge_layer)
         mm_extrude_region(writer, units, first_layer);
 
-    writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_End) + "\n");
+    writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_End, m_bbl_tags) + "\n");
     ++m_num_tool_changes;
 
     writer.speed_override_restore();
@@ -3300,7 +3300,7 @@ void WipeTower2::mm_generate_layer(const WipeTowerInfo& layer, std::vector<WipeT
     m_current_height += m_layer_info->height;
 
     if (has_incoming_region) {
-        layer_result.front() = merge_tcr(incoming_region, layer_result.front());
+        layer_result.front() = merge_tcr(incoming_region, layer_result.front(), m_filpar, m_use_firmware_retraction);
         layer_result.front().force_travel = true;
     }
 }
