@@ -2676,6 +2676,25 @@ Print::ApplyStatus Print::apply(const Model &model, DynamicPrintConfig new_full_
         update_apply_status(this->invalidate_all_steps());
         m_single_diameter_layering_nozzle = single_nozzle;
     }
+    // The object configs above are tuned with the single-diameter result of the previous apply. Retune an
+    // automatic support filament with the result just resolved. With an unchanged result both passes agree and
+    // nothing is invalidated.
+    if (multi_nozzle_diameter_mode_enabled(m_full_print_config)) {
+        for (PrintObject *object : m_objects) {
+            // From the model object's config: the tuning maps the authored gaps, not already tuned ones.
+            PrintObjectConfig tuned_config = PrintObject::object_config_from_model_object(m_default_object_config, *object->model_object(), num_extruders, print_variant_index);
+            apply_multi_diameter_object_tuning(tuned_config, m_single_diameter_layering_nozzle);
+            // Retuning the gaps must not undo the support tools just resolved from Auto.
+            tuned_config.support_filament = object->config().support_filament;
+            tuned_config.support_interface_filament = object->config().support_interface_filament;
+            const t_config_option_keys diff = object->config().diff(tuned_config);
+            if (! diff.empty()) {
+                update_apply_status(object->invalidate_state_by_config_options(object->config(), tuned_config, diff));
+                object->config_apply_only(tuned_config, diff, true);
+            }
+        }
+    }
+
     // Update SlicingParameters for each object where the SlicingParameters is not valid.
     // If it is not valid, then it is ensured that PrintObject.m_slicing_params is not in use
     // (posSlicing and posSupportMaterial was invalidated).

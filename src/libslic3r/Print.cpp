@@ -3831,6 +3831,7 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
 
         auto validate_extrusion_width = [this](const ConfigBase &config, const char *opt_key, double layer_height,
                                            double min_nozzle_diameter, double max_nozzle_diameter, std::string &err_msg) -> bool {
+                                              double min_nozzle_diameter, double max_nozzle_diameter, std::string &err_msg) -> bool {
             double extrusion_width_min = config.get_abs_value(opt_key, min_nozzle_diameter);
             double extrusion_width_max = config.get_abs_value(opt_key, max_nozzle_diameter);
             if (m_config.multi_nozzle_diameter_mode.value) {
@@ -3950,6 +3951,7 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
             // deposited by that role's nozzle, using that same nozzle for percentages.
             const bool per_tool = has_extruder_layer_heights(*object);
             const double base_height = object->config().layer_height.value;
+            const double reference_nozzle = object->slicing_parameters().automatic_reference_nozzle;
             std::string err_msg;
             auto invalid_width = [&](const ConfigBase &config, const char *key, unsigned int filament, double height,
                                      bool inherit = true) -> const char * {
@@ -3965,6 +3967,7 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
             if (object->has_support_material()) {
                 for (int filament : {object->config().support_filament.value, object->config().support_interface_filament.value}) {
                     const double height = per_tool ? extruder_layer_height_for_filament(m_config, filament, base_height) : layer_height;
+                    const double height = per_tool ? extruder_layer_height_for_filament(m_config, filament, base_height, reference_nozzle) : layer_height;
                     if (const char *key = invalid_width(object->config(), "support_line_width", filament, height))
                         return {err_msg, object, key};
                 }
@@ -3975,6 +3978,7 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
                 const auto &config = region.config();
                 const auto role_height = [&](FlowRole role) {
                     return per_tool ? region_layer_height_for_filament(m_config, config, region.extruder(role), base_height) : layer_height;
+                    return per_tool ? region_layer_height_for_filament(m_config, config, region.extruder(role), base_height, reference_nozzle) : layer_height;
                 };
                 const bool sparse = config.sparse_infill_density.value > 0.;
                 const bool solid = sparse || config.top_shell_layers > 0 || config.bottom_shell_layers > 0;
