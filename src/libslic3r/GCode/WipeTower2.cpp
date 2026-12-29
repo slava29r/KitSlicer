@@ -2231,6 +2231,13 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
 
     bool toolchanges_on_layer = m_layer_info->toolchanges_depth() > WT_EPSILON;
 
+    // The layer immediately before the first mm layer (shell + core): the
+    // core rows above would sit over a sparse infill's gaps, in air. Print
+    // this one layer as a solid bridge across the whole fill box instead, so
+    // the mm layer lands on a continuous surface.
+    const bool mm_transition = m_mm_active && m_layer_info != m_plan.end() && m_layer_info + 1 != m_plan.end() &&
+                              m_layer_info->tool_changes.empty() && !(m_layer_info + 1)->tool_changes.empty();
+
     // inner perimeter of the sparse section, if there is space for it:
     if (!(first_layer && m_purge_into_brim) && fill_box.ru.y() - fill_box.rd.y() > m_perimeter_width - WT_EPSILON)
         writer.rectangle(fill_box.ld, fill_box.rd.x()-fill_box.ld.x(), fill_box.ru.y()-fill_box.rd.y(), feedrate);
@@ -2243,7 +2250,7 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
     const float dy = (fill_box.lu.y() - fill_box.ld.y() - m_perimeter_width);
     float left = fill_box.lu.x() + 2*m_perimeter_width;
     float right = fill_box.ru.x() - 2 * m_perimeter_width;
-    if (!(first_layer && m_purge_into_brim) && dy > m_perimeter_width)
+    if ((mm_transition || !(first_layer && m_purge_into_brim)) && dy > m_perimeter_width)
     {
         writer.travel(fill_box.ld + Vec2f(m_perimeter_width * 2, 0.f))
             .append(";--------------------\n"
@@ -2261,10 +2268,11 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
                                            || m_filpar[tch.old_tool].is_soluble;
                                             });
         solid_infill |= first_layer && m_adhesion;
+        solid_infill |= mm_transition;
 
         if (solid_infill) {
             float sparse_factor = 1.5f; // 1=solid, 2=every other line, etc.
-            if (first_layer) { // the infill should touch perimeters
+            if (first_layer || mm_transition) { // the infill should touch perimeters
                 left  -= m_perimeter_width;
                 right += m_perimeter_width;
                 sparse_factor = 1.f;

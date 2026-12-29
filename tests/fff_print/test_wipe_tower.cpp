@@ -1307,6 +1307,78 @@ TEST_CASE("The multimaterial prime tower prints a solid base before the core sta
     }
 }
 
+TEST_CASE("The multimaterial prime tower prints one solid layer before the first colour change", "[WipeTower]")
+{
+    // First layers use only one filament. The layer immediately before the
+    // first layer with a colour change must be a solid bridge across the
+    // whole footprint: the mm shell and core above land on a continuous
+    // surface, not on the gaps of a sparse infill.
+    DynamicPrintConfig config = multimaterial_tower_config(true);
+    config.set_deserialize_strict({
+        { "wipe_tower_no_sparse_layers", "0" },
+        { "prime_tower_purge_into_brim", "0" },
+        { "top_surface_filament_id",     1 },
+        { "bottom_surface_filament_id",  1 },
+        { "outer_wall_filament_id",      1 },
+        { "inner_wall_filament_id",      1 },
+        { "internal_solid_filament_id",  1 },
+        { "sparse_infill_filament_id",   2 },
+    });
+
+    Print print;
+    Model model;
+    slice_prime_tower(config, print, model);
+
+    const WipeTowerData &data = print.wipe_tower_data();
+    REQUIRE(data.tool_changes.size() > 1);
+    REQUIRE(std::any_of(data.tool_changes.begin(), data.tool_changes.end(), tower_layer_is_sparse));
+
+    // The first layer carries a brim (extrusions outside the footprint).
+    const std::map<unsigned int, ToolBand> first_bands = tower_layer_bands(data.tool_changes.front(), data.width, data.depth);
+    REQUIRE_FALSE(first_bands.empty());
+    bool first_has_brim = false;
+    for (const auto &[filament, band] : first_bands)
+        first_has_brim = first_has_brim || band.nearest < -0.2f;
+    CHECK(first_has_brim);
+
+    // Find the first layer with a colour change; the layer before it is the
+    // solid bridge. A solid infill lays horizontal lines across the fill box,
+    // so extrusions inside the footprint cover many distinct Y values; a
+    // sparse infill only reaches the two edges.
+    size_t first_change = data.tool_changes.size();
+    for (size_t i = 0; i < data.tool_changes.size(); ++i)
+        if (! tower_layer_is_sparse(data.tool_changes[i])) {
+            first_change = i;
+            break;
+        }
+    REQUIRE(first_change > 0);
+    REQUIRE(first_change < data.tool_changes.size());
+    std::set<float> distinct_y;
+    size_t inside_extrusions = 0;
+    for (const WipeTower::ToolChangeResult &tcr : data.tool_changes[first_change - 1])
+        for (const WipeTower::Extrusion &extrusion : tcr.extrusions)
+            if (extrusion.width > 0.f && extrusion.pos.x() >= 0.f && extrusion.pos.x() <= data.width &&
+                extrusion.pos.y() >= 0.f && extrusion.pos.y() <= data.depth) {
+                ++inside_extrusions;
+                distinct_y.insert(std::round(extrusion.pos.y() * 100.f) / 100.f);
+            }
+    INFO("transition layer index " << (first_change - 1) << ", inside extrusions " << inside_extrusions
+         << ", distinct Y " << distinct_y.size());
+    CHECK(inside_extrusions > 0);
+    // Dense bridge: lines every perimeter width, not every 1.5 widths.
+    CHECK(distinct_y.size() > 8);
+
+    // The first colour-change layer prints both filaments, separated.
+    const std::map<unsigned int, ToolBand> bands = tower_layer_bands(data.tool_changes[first_change], data.width, data.depth);
+    REQUIRE(bands.size() == 2);
+    const ToolBand &first  = bands.begin()->second;
+    const ToolBand &second = std::next(bands.begin())->second;
+    if (first.farthest < second.farthest)
+        CHECK(first.farthest < second.nearest);
+    else
+        CHECK(second.farthest < first.nearest);
+}
+
 TEST_CASE("No sparse layers can print the first tower layer at the print's first layer height", "[WipeTower]")
 {
     // No sparse layers drops the plan's first (often sparse) entries, so the first layer
