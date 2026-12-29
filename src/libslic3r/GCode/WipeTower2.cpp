@@ -2443,6 +2443,9 @@ void WipeTower2::prepare_purge_into_brim(WipeTowerWriter2 &writer)
         push_tool_in_order(m_mm_shell_tool, 0.f);
         if (m_mm_core_tool != m_mm_shell_tool)
             push_tool_in_order(m_mm_core_tool, 0.f);
+        // In the multimaterial tower the brim and the walls are one material (the shell):
+        // the whole brim belongs to the shell filament, never split between the two.
+        colors = { m_mm_shell_tool };
     }
     if (colors.empty())
         colors.push_back(m_current_tool);
@@ -3087,7 +3090,7 @@ void WipeTower2::mm_extrude_shell(WipeTowerWriter2& writer, int loops, bool firs
         // Loop 0 is the tower's outer wall. Brim first (outward offsets of the outline), then the wall.
         WipeTower::box_coordinates wt_box(Vec2f(0.f, 0.f), m_wipe_tower_width, outer_depth);
         Polygon                    poly = generate_support_rib_wall(writer, wt_box, feedrate, first_layer, false, false);
-        if (first_layer) {
+        if (first_layer && !m_brim_done_this_layer) {
             Polygon brim_poly = poly;
             extrude_brim(writer, brim_poly, spacing);
         }
@@ -3169,8 +3172,11 @@ WipeTower::ToolChangeResult WipeTower2::mm_region_layer(int units)
     if (this->is_first_layer())
         writer.apply_first_layer_adhesion(m_filpar[m_current_tool].first_layer_temperature, true);
 
-    if (!(m_purge_into_brim && first_layer))
-        mm_extrude_region(writer, units, first_layer);
+    if (m_purge_into_brim && first_layer)
+        extrude_purge_brim_for_tool(writer, m_current_tool);
+    // The region is always printed: in purge-into-brim mode the brim above is the
+    // shell's, and mm_extrude_shell() skips it (m_brim_done_this_layer) to print the wall.
+    mm_extrude_region(writer, units, first_layer);
 
     if (m_current_tool < m_used_filament_length.size())
         m_used_filament_length[m_current_tool] += writer.get_and_reset_used_filament_length();
@@ -3219,10 +3225,12 @@ WipeTower::ToolChangeResult WipeTower2::mm_tool_change(size_t new_tool, int unit
         writer.apply_first_layer_adhesion(new_temp, true);
     toolchange_Load(writer, region_box);
 
-    const bool purge_layer    = m_purge_into_brim && first_layer;
-    const bool purged_in_brim = purge_layer && extrude_purge_brim_for_tool(writer, new_tool);
-    if (!purged_in_brim && !purge_layer)
-        mm_extrude_region(writer, units, first_layer);
+    const bool purge_layer = m_purge_into_brim && first_layer;
+    if (purge_layer)
+        extrude_purge_brim_for_tool(writer, new_tool);
+    // Always print the region: the shell's brim was printed above (all of it, by the
+    // shell), and mm_extrude_shell() skips it to print the wall; the core prints its rows.
+    mm_extrude_region(writer, units, first_layer);
 
     writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_End, m_bbl_tags) + "\n");
     ++m_num_tool_changes;

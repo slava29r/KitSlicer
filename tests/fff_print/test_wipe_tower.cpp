@@ -40,7 +40,7 @@
 #include "libslic3r/GCode/GCodeProcessor.hpp"
 #include "libslic3r/GCode/ToolOrdering.hpp"
 #include "libslic3r/GCode/WipeTower.hpp"
-#include "bs3r/GCoRa.hpLyUtPfgMAS
+#include "libslic3r/GCodeReader.hpp"
 #include "test_helpers.hpp"
 #include "test_utils.hpp"
 #include "libslic3r/PrintBase.hpp"
@@ -600,7 +600,7 @@ TEST_CASE("The wipe tower's flow tags keep a decimal point in a comma-decimal lo
     const std::string width_tag  = "; LINE_WIDTH: ";
     size_t heights = 0;
     size_t widths  = 0;
-    std::istringstream lines(gcode);
+    std::istringstream lines(tower_gcode);
     for (std::string line; std::getline(lines, line);) {
         const bool is_height = line.compare(0, height_tag.size(), height_tag) == 0;
         const bool is_width  = line.compare(0, width_tag.size(), width_tag) == 0;
@@ -1158,6 +1158,28 @@ TEST_CASE("The prime tower keeps its brim when sparse layers are skipped", "[Wip
         const std::string gcode_str = gcode(print);
         CHECK_THAT(gcode_str, Catch::Matchers::ContainsSubstring("WIPE_TOWER_BRIM_START"));
     }
+}
+
+TEST_CASE("The multimaterial prime tower prints its brim in the wall filament with purge into brim", "[WipeTower]")
+{
+    // With purge into brim the brim bands used to be split between the two
+    // filaments, so the brim could be one material and the walls (the shell)
+    // another, and the tower would detach from the brim. The whole brim now
+    // belongs to the shell filament, like the walls it grows out of.
+    DynamicPrintConfig config = multimaterial_tower_config(true);
+    config.set_deserialize_strict({ { "prime_tower_purge_into_brim", "1" } });
+
+    Print print;
+    Model model;
+    slice_prime_tower(config, print, model);
+
+    const WipeTowerData &data = print.wipe_tower_data();
+    REQUIRE(data.tool_changes.size() > 1);
+    const std::set<unsigned int> brim = tower_printed_brim_filaments(data, false);
+    REQUIRE_FALSE(brim.empty());
+    CHECK(brim.size() == 1);
+    const std::string gcode_str = gcode(print);
+    CHECK_THAT(gcode_str, Catch::Matchers::ContainsSubstring("PURGE_INTO_BRIM_START"));
 }
 
 TEST_CASE("No sparse layers can print the first tower layer at the print's first layer height", "[WipeTower]")
