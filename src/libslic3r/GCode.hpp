@@ -134,11 +134,7 @@ public:
         m_print_config(&print_config),
         m_plate_idx(plate_idx),
         m_last_wipe_tower_print_z(print_config.z_offset.value),
-        // Purge into brim forces sparse layers to be skipped in the generator
-        // (Print::_make_wipe_tower sets it on the tower), so the emitter must
-        // compact the tower the same way: otherwise sparse layers print at the
-        // object Z and the brim lands one layer up, in air.
-        m_sparse_layers_skipped(wipe_tower_sparse_layers_skipped(print_config) || print_config.prime_tower_purge_into_brim.value),
+        m_sparse_layers_skipped(wipe_tower_sparse_layers_skipped(print_config)),
         m_independent_towers(print_config.prime_tower_independent && !print_config.prime_tower_multimaterial),
         m_independent_last_z(print_config.filament_colour.values.size(), print_config.z_offset.value),
         m_independent_z_layer(print_config.filament_colour.values.size(), -1),

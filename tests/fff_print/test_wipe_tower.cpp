@@ -1200,10 +1200,11 @@ TEST_CASE("The multimaterial prime tower prints its brim in the wall filament wi
 TEST_CASE("The multimaterial prime tower with purge into brim keeps its brim on the bed when sparse layers are not skipped", "[WipeTower]")
 {
     // First layers use only one filament, so the tower plan starts with sparse
-    // layers (no toolchange). With purge into brim the generator treats them as
-    // skipped and puts the brim on the first layer with a toolchange. The G-code
-    // emitter must drop the sparse layers too, otherwise the brim is printed one
-    // layer up, on top of the sparse tower layers, in air at the brim's XY.
+    // layers (no toolchange). They are the solid base: the first layer carries
+    // the brim and the walls, the following sparse layers are solid tower
+    // layers, and the first colour-change layer prints shell and core on top
+    // of that base. Purge into brim must not move the brim to the first
+    // change layer - that layer is one layer up, in air at the brim's XY.
     DynamicPrintConfig config = multimaterial_tower_config(true);
     config.set_deserialize_strict({
         { "wipe_tower_no_sparse_layers", "0" },
@@ -1224,37 +1225,86 @@ TEST_CASE("The multimaterial prime tower with purge into brim keeps its brim on 
     REQUIRE(data.tool_changes.size() > 1);
     REQUIRE(std::any_of(data.tool_changes.begin(), data.tool_changes.end(), tower_layer_is_sparse));
 
-    // In the emitted G-code the brim must be printed at the compacted tower
-    // height, below the object layer being printed: a brim printed one layer up
-    // sits at that layer's Z, above the sparse tower layers already printed.
-    const std::string gcode_str = gcode(print);
-    double brim_z      = -1.;
-    double object_z    = 0.;
-    double object_at_brim = -1.;
-    bool   in_tower    = false;
-    bool   brim_pending = false;
-    GCodeReader parser;
-    parser.parse_buffer(gcode_str, [&](GCodeReader &self, const GCodeReader::GCodeLine &line) {
-        const std::string_view raw = line.raw();
-        if (raw.rfind(";TYPE:", 0) == 0 || raw.rfind("; FEATURE: ", 0) == 0) {
-            in_tower = raw.find("Prime tower") != std::string_view::npos;
-        } else if (raw.find("PURGE_INTO_BRIM_START") != std::string_view::npos) {
-            brim_pending = true;
-            object_at_brim = object_z;
-        } else if (line.extruding(self) && (line.has_x() || line.has_y())) {
-            if (! in_tower)
-                object_z = std::max(object_z, double(self.z()));
-            else if (brim_pending && brim_z < 0.) {
-                brim_z = double(self.z());
-                brim_pending = false;
-            }
-        }
+    // The first layer carries a brim (extrusions outside the footprint).
+    const std::map<unsigned int, ToolBand> first_bands = tower_layer_bands(data.tool_changes.front(), data.width, data.depth);
+    REQUIRE_FALSE(first_bands.empty());
+    bool first_has_brim = false;
+    for (const auto &[filament, band] : first_bands)
+        first_has_brim = first_has_brim || band.nearest < -0.2f;
+    CHECK(first_has_brim);
+
+    // The first non-sparse layer prints both filaments, separated, with no brim
+    // (the brim belongs to the first layer, on the bed).
+    for (const std::vector<WipeTower::ToolChangeResult> &layer : data.tool_changes) {
+        if (tower_layer_is_sparse(layer))
+            continue;
+        const std::map<unsigned int, ToolBand> bands = tower_layer_bands(layer, data.width, data.depth);
+        REQUIRE(bands.size() == 2);
+        const ToolBand &first  = bands.begin()->second;
+        const ToolBand &second = std::next(bands.begin())->second;
+        CHECK(first.nearest >= -0.2f);
+        CHECK(second.nearest >= -0.2f);
+        if (first.farthest < second.farthest)
+            CHECK(first.farthest < second.nearest);
+        else
+            CHECK(second.farthest < first.nearest);
+        break;
+    }
+    CHECK_THAT(gcode(print), Catch::Matchers::ContainsSubstring("PURGE_INTO_BRIM_START"));
+}
+
+TEST_CASE("The multimaterial prime tower prints a solid base before the core starts when sparse layers are kept", "[WipeTower]")
+{
+    // With sparse layers kept and no purge into brim, the first layers use one
+    // filament only. The first tower layer must carry the brim and the outer
+    // walls, the following sparse layers are solid tower layers (walls and
+    // infill), and the first layer with a colour change prints shell and core on
+    // top of that solid base - the core must not start in air on a bare wall.
+    DynamicPrintConfig config = multimaterial_tower_config(true);
+    config.set_deserialize_strict({
+        { "wipe_tower_no_sparse_layers", "0" },
+        { "prime_tower_purge_into_brim", "0" },
+        { "top_surface_filament_id",     1 },
+        { "bottom_surface_filament_id",  1 },
+        { "outer_wall_filament_id",      1 },
+        { "inner_wall_filament_id",      1 },
+        { "internal_solid_filament_id",  1 },
+        { "sparse_infill_filament_id",   2 },
     });
-    REQUIRE(brim_z > 0.);
-    REQUIRE(object_at_brim > 0.);
-    // Compacted tower: the brim descends below the object, not at its Z.
-    CHECK(brim_z < object_at_brim - EPSILON);
-    CHECK_THAT(gcode_str, Catch::Matchers::ContainsSubstring("PURGE_INTO_BRIM_START"));
+
+    Print print;
+    Model model;
+    slice_prime_tower(config, print, model);
+
+    const WipeTowerData &data = print.wipe_tower_data();
+    REQUIRE(data.tool_changes.size() > 1);
+    REQUIRE(std::any_of(data.tool_changes.begin(), data.tool_changes.end(), tower_layer_is_sparse));
+
+    // The first layer carries a brim (extrusions outside the footprint).
+    const std::map<unsigned int, ToolBand> first_bands = tower_layer_bands(data.tool_changes.front(), data.width, data.depth);
+    REQUIRE_FALSE(first_bands.empty());
+    bool first_has_brim = false;
+    for (const auto &[filament, band] : first_bands)
+        first_has_brim = first_has_brim || band.nearest < -0.2f;
+    CHECK(first_has_brim);
+
+    // The first non-sparse layer prints both filaments, separated, with no brim
+    // (the brim belongs to the first layer, on the bed).
+    for (const std::vector<WipeTower::ToolChangeResult> &layer : data.tool_changes) {
+        if (tower_layer_is_sparse(layer))
+            continue;
+        const std::map<unsigned int, ToolBand> bands = tower_layer_bands(layer, data.width, data.depth);
+        REQUIRE(bands.size() == 2);
+        const ToolBand &first  = bands.begin()->second;
+        const ToolBand &second = std::next(bands.begin())->second;
+        CHECK(first.nearest >= -0.2f);
+        CHECK(second.nearest >= -0.2f);
+        if (first.farthest < second.farthest)
+            CHECK(first.farthest < second.nearest);
+        else
+            CHECK(second.farthest < first.nearest);
+        break;
+    }
 }
 
 TEST_CASE("No sparse layers can print the first tower layer at the print's first layer height", "[WipeTower]")

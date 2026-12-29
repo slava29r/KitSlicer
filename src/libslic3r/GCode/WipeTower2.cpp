@@ -2440,12 +2440,12 @@ void WipeTower2::prepare_purge_into_brim(WipeTowerWriter2 &writer)
         }
     }
     if (m_mm_active) {
-        push_tool_in_order(m_mm_shell_tool, 0.f);
-        if (m_mm_core_tool != m_mm_shell_tool)
-            push_tool_in_order(m_mm_core_tool, 0.f);
-        // In the multimaterial tower the brim and the walls are one material (the shell):
-        // the whole brim belongs to the shell filament, never split between the two.
-        colors = { m_mm_shell_tool };
+        // In the multimaterial tower the brim and the walls are one material:
+        // the whole brim belongs to the filament that actually prints this
+        // first layer (the current tool), never split between the two. The
+        // inner loops below go to the same tool, so brim and walls match even
+        // when the incoming filament is the core after a shell/core swap.
+        colors = { m_current_tool };
     }
     if (colors.empty())
         colors.push_back(m_current_tool);
@@ -2498,7 +2498,7 @@ void WipeTower2::prepare_purge_into_brim(WipeTowerWriter2 &writer)
         }
     }
 
-    const size_t inner_tool = m_mm_active ? m_mm_shell_tool : colors.back();
+    const size_t inner_tool = colors.back();
     std::vector<Polygon> &base = m_purge_brim_loops[inner_tool];
     base.push_back(outline);
     Polygon cur = outline;
@@ -2714,7 +2714,9 @@ WipeTower2::WipeTowerInfo::ToolChange WipeTower2::set_toolchange(size_t old_tool
 
 void WipeTower2::apply_purge_into_brim_first_layer()
 {
-    if (!m_purge_into_brim)
+    if (!m_purge_into_brim || !m_sparse_layers_skipped)
+        // Sparse layers are printed, so the first layer already carries the
+        // brim; do not move it to the first layer with a toolchange.
         return;
     for (size_t idx = 0; idx < m_plan.size(); ++idx) {
         if (m_plan[idx].tool_changes.empty())

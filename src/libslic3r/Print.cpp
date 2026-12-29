@@ -6773,8 +6773,11 @@ void Print::_make_wipe_tower()
         // Initialize the wipe tower.
         WipeTower2 wipe_tower(m_config, m_default_region_config, m_plate_index, m_origin, wipe_volumes,
                               m_wipe_tower_data.tool_ordering.first_extruder(), this->is_BBL_printer());
-        if (m_config.prime_tower_purge_into_brim)
-            wipe_tower.set_sparse_layers_skipped(true);
+        // Sparse layers are kept exactly as configured: with "no sparse layers"
+        // off they are the solid base of the tower (first layer: brim + walls,
+        // following layers: walls + infill), and the first colour-change layer
+        // prints shell and core on top of that base. Purge into brim does not
+        // force them away - the first layer is a real printed layer either way.
 
         // wipe_tower.set_retract();
         // wipe_tower.set_zhop();
