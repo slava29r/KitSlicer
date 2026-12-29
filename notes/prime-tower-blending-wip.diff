@@ -1,0 +1,1105 @@
+Prime tower Blending — откат 01.10.2026
+
+Это снимок незакоммиченного diff до отката. В этом же diff есть чужие куски Wave Overhangs (wo_enabled, wo_density, wo_pattern, wo_bridge_speed, erWaveBridgeInfill). Их откат не трогал.
+
+Что делал Blending
+- Галочка prime_tower_blending и вектор prime_tower_blend_group.
+- Панель PrimeTowerBlendPanel: слева имя пресета филамента, справа башня 1–4.
+- Несколько филаментов на одном слоте печатаются одной independent-башней, один материал на слой.
+- Неназначенный филамент остаётся на своей башне. Legacy-список 1,2,3,4 считается пустым.
+- Слои общей башни планировались на собственной Z (next_z), а не на Z слоя модели.
+- Продолжение того же сопла опускалось на уплотнённую Z башни (иначе слой висел на высоте объекта).
+
+Почему откатили
+- В интерфейсе слева оказывался тип материала, а не понятная пара «мой материал → башня».
+- Назначение нескольких материалов на башню 1 не склеивало их в одну нормальную башню: на столе оставались отдельные висящие куски.
+- Поведение не совпало с ожиданием: выключенный Blending = башня на материал, включённый = одна башня на группу, смена материала = следующий сплошной слой.
+
+Что осталось в дереве после отката
+- Вчерашняя логика стенок WipeTower2: сначала продувка и заполнение, потом внутренняя стенка, потом внешняя.
+- Внешний контур сдвигается не дальше чем на половину ширины линии относительно предыдущей напечатанной стенки.
+- Independent-башни снова по одной на филамент, как до Blending.
+
+diff --git a/src/libslic3r/GCode.cpp b/src/libslic3r/GCode.cpp
+index 57d753bf09..b422858c98 100644
+--- a/src/libslic3r/GCode.cpp
++++ b/src/libslic3r/GCode.cpp
+@@ -1691,6 +1691,18 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
+                 gcodegen.writer().set_position(position);
+                 deretraction_str += gcodegen.unretract();
+             }
++        } else if (tcr.has_tower_pos && !tcr.priming && gcodegen.config().enable_prime_tower && !is_approx(z, current_z)) {
++            // Same filament as the previous layer: there is no Tx, so the block above never
++            // runs and the tower gcode keeps the object-layer Z. The purge then hangs in the
++            // air on the layers where this filament happens to be selected. The placeholder
++            // still sits after the travel onto the tower, so drop there and print this layer
++            // on top of the previous one.
++            deretraction_str += gcodegen.writer().retract();
++            deretraction_str += gcodegen.writer().travel_to_z(z, "Travel down to the independent wipe tower.");
++            Vec3d position{gcodegen.writer().get_position()};
++            position.z() = z;
++            gcodegen.writer().set_position(position);
++            deretraction_str += gcodegen.writer().unretract();
+         }
+ 
+         if (toolchange_temp_override > 0) {
+@@ -2006,10 +2018,17 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
+                     if (!independent_wipe_tower_tcr_matches(tcr, extruder_id))
+                         continue;
+                     double wipe_tower_z = -1;
+-                    const int filament = tcr.tower_filament >= 0 ? tcr.tower_filament : tcr.new_tool;
+-                    if (filament >= 0 && size_t(filament) < m_independent_last_z.size()) {
+-                        m_independent_last_z[size_t(filament)] += tcr.layer_height;
+-                        wipe_tower_z = m_independent_last_z[size_t(filament)];
++                    const int z_slot = tcr.tower_group >= 0 ? tcr.tower_group
++                                                            : (tcr.tower_filament >= 0 ? tcr.tower_filament : tcr.new_tool);
++                    if (z_slot >= 0 && size_t(z_slot) < m_independent_last_z.size()) {
++                        // One compacted step per tower per print layer, even when several
++                        // filaments of the same blending group purge on that layer.
++                        if (size_t(z_slot) >= m_independent_z_layer.size() || m_independent_z_layer[size_t(z_slot)] != m_layer_idx) {
++                            m_independent_last_z[size_t(z_slot)] += tcr.layer_height;
++                            if (size_t(z_slot) < m_independent_z_layer.size())
++                                m_independent_z_layer[size_t(z_slot)] = m_layer_idx;
++                        }
++                        wipe_tower_z = m_independent_last_z[size_t(z_slot)];
+                     }
+                     gcode += append_tcr2(gcodegen, tcr, tcr.new_tool, wipe_tower_z);
+                 }
+@@ -8233,6 +8252,8 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description,
+             }
+         } else if(path.role() == erInternalBridgeInfill) {
+             speed = m_config.get_abs_value_at("internal_bridge_speed", get_nozzle_config_index(m_writer.filament()->id()));
++        } else if (path.role() == erWaveBridgeInfill) {
++            speed = NOZZLE_CONFIG(wo_bridge_speed);
+         } else if (path.role() == erOverhangPerimeter || path.role() == erSupportTransition || path.role() == erBridgeInfill) {
+             speed = NOZZLE_CONFIG(bridge_speed);
+         } else if (path.role() == erInternalInfill) {
+@@ -8728,6 +8749,7 @@ std::string GCode::_extrude(const ExtrusionPath &path, std::string description,
+ 
+                     // ORCA: Add support for separate internal bridge fan speed control
+                     append_role_based_fan_marker(erInternalBridgeInfill, "_INTERNAL_BRIDGE"sv, path.role() == erInternalBridgeInfill);
++                    append_role_based_fan_marker(erWaveBridgeInfill, "_INTERNAL_BRIDGE"sv, path.role() == erWaveBridgeInfill);
+                 }
+ 
+                 apply_role_based_fan_speed();
+@@ -9404,8 +9426,8 @@ std::string GCode::retract(bool toolchange, bool is_last_retraction, LiftType li
+     if (m_writer.filament() == nullptr)
+         return gcode;
+ 
+-    // wipe (if it's enabled for this extruder and we have a stored wipe path and no-zero wipe distance)
+-    if (FILAMENT_CONFIG(wipe) && m_wipe.has_path() && scale_(FILAMENT_CONFIG(wipe_distance)) > SCALED_EPSILON) {
++    // wipe (if it's enabled for this extruder and we have a stored wipe path and no-zero wipe distance and not wave overhang)
++    if (FILAMENT_CONFIG(wipe) && m_wipe.has_path() && scale_(FILAMENT_CONFIG(wipe_distance)) > SCALED_EPSILON && role != erWaveBridgeInfill) {
+         Wipe::RetractionValues wipeRetractions = m_wipe.calculateWipeRetractionLengths(*this, toolchange);
+         gcode += toolchange ? m_writer.retract_for_toolchange(true, wipeRetractions.retraction_length_before_wipe) :
+                               m_writer.retract(true, wipeRetractions.retraction_length_before_wipe);
+diff --git a/src/libslic3r/GCode.hpp b/src/libslic3r/GCode.hpp
+index 577757fb22..c3a58a2dbf 100644
+--- a/src/libslic3r/GCode.hpp
++++ b/src/libslic3r/GCode.hpp
+@@ -2,6 +2,7 @@
+ #define slic3r_GCode_hpp_
+ 
+ #include "libslic3r.h"
++#include <algorithm>
+ #include "ExPolygon.hpp"
+ #include "GCodeWriter.hpp"
+ #include "Layer.hpp"
+@@ -110,7 +111,8 @@ public:
+         m_last_wipe_tower_print_z(print_config.z_offset.value),
+         m_sparse_layers_skipped(wipe_tower_sparse_layers_skipped(print_config)),
+         m_independent_towers(print_config.prime_tower_independent && !print_config.prime_tower_multimaterial),
+-        m_independent_last_z(print_config.filament_colour.values.size(), print_config.z_offset.value)
++        m_independent_last_z(std::max(print_config.filament_colour.values.size(), size_t(4)), print_config.z_offset.value),
++        m_independent_z_layer(std::max(print_config.filament_colour.values.size(), size_t(4)), -1)
+     {
+         // Precomputed rather than accumulated while emitting, so that the clearance validator and
+         // the emitter cannot disagree about where the compacted tower sits on any given layer.
+@@ -197,6 +199,9 @@ private:
+     std::vector<float>                                           m_compacted_tower_z;
+     const bool                                                   m_independent_towers;
+     std::vector<double>                                          m_independent_last_z;
++    // Print layer index that last advanced m_independent_last_z for this blending group,
++    // so several filaments sharing a tower do not each add a layer height.
++    std::vector<int>                                             m_independent_z_layer;
+ };
+ 
+ class ColorPrintColors
+diff --git a/src/libslic3r/GCode/WipeTower.hpp b/src/libslic3r/GCode/WipeTower.hpp
+index c28c402c69..14c5ebda2d 100644
+--- a/src/libslic3r/GCode/WipeTower.hpp
++++ b/src/libslic3r/GCode/WipeTower.hpp
+@@ -174,6 +174,9 @@ public:
+         bool  has_tower_pos   = false;
+         Vec2f tower_pos       = Vec2f::Zero();
+         int   tower_filament  = -1;
++        // 0-based blending group. Filaments that share a group print on one tower, so the
++        // compacted Z is tracked per group rather than per filament. -1: use tower_filament.
++        int   tower_group     = -1;
+ 
+         // First printed layer of this tower (brim / first-layer height), which may not be the
+         // object's layer 0 when sparse layers are skipped. G-code uses this for first-layer
+@@ -744,6 +747,70 @@ inline int independent_wipe_tower_pos_index(int plate_idx, int filament_id)
+     return plate_idx * INDEPENDENT_WIPE_TOWER_MAX_FILAMENTS + filament_id;
+ }
+ 
++// The first build of this option stored 1,2,3,4тАж which only restated "each filament on its
++// own tower". Treat that as an empty pairing list.
++inline bool prime_tower_blend_is_legacy_identity(const std::vector<int>& groups)
++{
++    if (groups.empty())
++        return false;
++    for (size_t i = 0; i < groups.size(); ++i)
++        if (groups[i] != int(std::min(i + 1, size_t(4))))
++            return false;
++    return true;
++}
++
++// Per-filament 0-based tower slot. An explicit 1..4 shares that tower. Anything else,
++// including the legacy identity list, is a private tower that does not alias a shared slot.
++inline std::vector<int> prime_tower_blend_group_map(const std::vector<int>& stored, const std::vector<unsigned int>& filaments, bool enabled)
++{
++    const std::vector<int> groups = enabled && !prime_tower_blend_is_legacy_identity(stored) ? stored : std::vector<int>{};
++    int max_id = 0;
++    for (unsigned int filament : filaments)
++        max_id = std::max(max_id, int(filament));
++    std::vector<int> group(size_t(max_id) + 1, -1);
++    std::vector<bool> used(INDEPENDENT_WIPE_TOWER_MAX_FILAMENTS, false);
++    {
++        for (unsigned int filament : filaments) {
++            const int tower = (filament < groups.size()) ? groups[filament] : 0;
++            if (tower >= 1 && tower <= 4) {
++                group[filament] = tower - 1;
++                used[size_t(tower - 1)] = true;
++            }
++        }
++    }
++    for (unsigned int filament : filaments) {
++        if (group[filament] >= 0)
++            continue;
++        int slot = int(filament);
++        if (slot >= INDEPENDENT_WIPE_TOWER_MAX_FILAMENTS || used[size_t(slot)]) {
++            slot = -1;
++            for (int s = 0; s < INDEPENDENT_WIPE_TOWER_MAX_FILAMENTS; ++s)
++                if (!used[size_t(s)]) {
++                    slot = s;
++                    break;
++                }
++            if (slot < 0)
++                slot = int(filament) % INDEPENDENT_WIPE_TOWER_MAX_FILAMENTS;
++        }
++        group[filament] = slot;
++        if (slot >= 0 && slot < INDEPENDENT_WIPE_TOWER_MAX_FILAMENTS)
++            used[size_t(slot)] = true;
++    }
++    return group;
++}
++
++inline std::vector<int> prime_tower_blend_groups_in_use(const std::vector<int>& groups, const std::vector<unsigned int>& filaments, bool enabled)
++{
++    const std::vector<int> map = prime_tower_blend_group_map(groups, filaments, enabled);
++    std::vector<int> order;
++    for (unsigned int filament : filaments) {
++        const int group = (filament < map.size()) ? map[filament] : int(filament);
++        if (std::find(order.begin(), order.end(), group) == order.end())
++            order.push_back(group);
++    }
++    return order;
++}
++
+ inline int wipe_tower_object_plate_idx(int object_idx)
+ {
+     if (is_independent_wipe_tower_object(object_idx))
+diff --git a/src/libslic3r/Preset.cpp b/src/libslic3r/Preset.cpp
+index 5deed44058..0170f424e2 100644
+--- a/src/libslic3r/Preset.cpp
++++ b/src/libslic3r/Preset.cpp
+@@ -1192,6 +1192,8 @@ static std::vector<std::string> s_Preset_print_options{
+     "prime_tower_enable_framework",
+     "prime_tower_multimaterial",
+     "prime_tower_independent",
++    "prime_tower_blend_group",
++    "prime_tower_blending",
+     "prime_tower_width",
+     "prime_tower_brim_width",
+     "prime_tower_brim_object_gap",
+@@ -1367,6 +1369,11 @@ static std::vector<std::string> s_Preset_print_options{
+     "zaa_dont_alternate_fill_direction",
+     "zaa_min_z",
+     "ironing_expansion",
++    // Wave overhangs
++    "wo_enabled",
++    "wo_density",
++    "wo_pattern",
++    "wo_bridge_speed",
+ };
+ 
+ static std::vector<std::string> s_Preset_filament_options {/*"filament_colour", */ "default_filament_colour", "required_nozzle_HRC", "filament_diameter", "pellet_flow_coefficient", "volumetric_speed_coefficients", "filament_type",
+diff --git a/src/libslic3r/Print.cpp b/src/libslic3r/Print.cpp
+index 6643326ae1..1f8e698ebb 100644
+--- a/src/libslic3r/Print.cpp
++++ b/src/libslic3r/Print.cpp
+@@ -354,6 +354,8 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
+             || opt_key == "prime_tower_enable_framework"
+             || opt_key == "prime_tower_multimaterial"
+             || opt_key == "prime_tower_independent"
++            || opt_key == "prime_tower_blending"
++            || opt_key == "prime_tower_blend_group"
+             || opt_key == "prime_tower_width"
+             || opt_key == "prime_tower_brim_width"
+             || opt_key == "prime_tower_brim_object_gap"
+@@ -1298,24 +1300,27 @@ static Polygons estimated_wipe_tower_footprints(const Print &print)
+         Polygons footprints;
+         const auto &independent = print.wipe_tower_data().independent_towers;
+         const std::vector<unsigned int> used = print.extruders(true);
++        const std::vector<int> groups = prime_tower_blend_groups_in_use(config.prime_tower_blend_group.values, used,
++                                                                        config.prime_tower_blending);
+         const float spacing = independent_wipe_tower_spacing(float(width), float(brim));
+         const Vec2f base(float(config.wipe_tower_x.get_at(print.get_plate_index())),
+                          float(config.wipe_tower_y.get_at(print.get_plate_index())));
+-        for (size_t i = 0; i < used.size(); ++i) {
++        for (size_t i = 0; i < groups.size(); ++i) {
++            const int group = groups[i];
+             Vec2f pos;
+             const bool stored = independent_wipe_tower_stored_pos(config.independent_wipe_tower_x.values,
+                                                                  config.independent_wipe_tower_y.values,
+-                                                                 independent_wipe_tower_pos_index(print.get_plate_index(), int(used[i])), pos);
++                                                                 independent_wipe_tower_pos_index(print.get_plate_index(), group), pos);
+             if (!stored) {
+                 bool from_generated = false;
+                 for (const WipeTowerData::IndependentTower &tower : independent)
+-                    if (tower.filament_id == used[i]) {
++                    if (int(tower.filament_id) == group) {
+                         pos = tower.pos;
+                         from_generated = true;
+                         break;
+                     }
+                 if (!from_generated)
+-                    pos = resolve_independent_tower_pos(print, base, i, used[i], spacing,
++                    pos = resolve_independent_tower_pos(print, base, i, unsigned(group), spacing,
+                                                         float(width), float(depth), float(brim));
+             }
+             footprints.emplace_back(box_at(pos.cast<double>() + origin));
+@@ -1455,13 +1460,13 @@ void Print::validate_compacted_wipe_tower_clearance() const
+                 Vec2d rib = rib_off;
+                 if (tcr.has_tower_pos) {
+                     for (const WipeTowerData::IndependentTower &tower : m_wipe_tower_data.independent_towers)
+-                        if (int(tower.filament_id) == tcr.tower_filament) {
++                        if (int(tower.filament_id) == (tcr.tower_group >= 0 ? tcr.tower_group : tcr.tower_filament)) {
+                             rib = tower.rib_offset.cast<double>();
+                             break;
+                         }
+                 }
+                 const Vec2d p = to_bed(Vec2d(e.pos.x(), e.pos.y()), translate, rib);
+-                const int   key = (independent && tcr.has_tower_pos) ? tcr.tower_filament : 0;
++                const int   key = (independent && tcr.has_tower_pos) ? (tcr.tower_group >= 0 ? tcr.tower_group : tcr.tower_filament) : 0;
+                 pts_by_tower[key].emplace_back(scale_(p.x()), scale_(p.y()));
+             }
+     }
+@@ -1626,10 +1631,12 @@ static StringObjectException layered_print_cleareance_valid(const Print &print,
+             }
+         } else if (config.prime_tower_independent) {
+             const std::vector<unsigned int> used = print.extruders(true);
++            const std::vector<int> groups = prime_tower_blend_groups_in_use(config.prime_tower_blend_group.values, used,
++                                                                            config.prime_tower_blending);
+             const float spacing = independent_wipe_tower_spacing(width, brim_width);
+             const Vec2f base(x - plate_origin(0), y - plate_origin(1));
+-            for (size_t i = 0; i < used.size(); ++i) {
+-                const Vec2f pos = resolve_independent_tower_pos(print, base, i, used[i], spacing, width, depth, brim_width);
++            for (size_t i = 0; i < groups.size(); ++i) {
++                const Vec2f pos = resolve_independent_tower_pos(print, base, i, unsigned(groups[i]), spacing, width, depth, brim_width);
+                 add_estimated_box(pos.x() + plate_origin(0), pos.y() + plate_origin(1));
+             }
+         } else if (!print.is_step_done(psWipeTower)) {
+@@ -2665,7 +2672,7 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
+                 // Orca: disable the speed check for now as we don't cap the speed
+                 // if (warning_key.empty()) {
+                 //    auto       speed_to_check = {"inner_wall_speed",  "outer_wall_speed", "sparse_infill_speed",   "internal_solid_infill_speed",
+-                //                                 "top_surface_speed", "bridge_speed",     "internal_bridge_speed", "gap_infill_speed"};
++                //                                 "top_surface_speed", "bridge_speed",     "internal_bridge_speed", "wo_bridge_speed", "gap_infill_speed"};
+                 //    const auto max_speed      = std::min(m_config.machine_max_speed_x.values[0], m_config.machine_max_speed_y.values[0]);
+                 //    warning_key.clear();
+                 //    warning_key = check_motion_ability_region_setting(speed_to_check, max_speed);
+@@ -5065,74 +5072,116 @@ void Print::_make_wipe_tower()
+             m_wipe_tower_data.used_filament.assign(number_of_extruders, 0.f);
+             m_wipe_tower_data.number_of_toolchanges = 0;
+ 
+-            auto stamp = [](std::vector<WipeTower::ToolChangeResult> &layer, const Vec2f &pos, unsigned int filament) {
++            const std::vector<int> blend_map = prime_tower_blend_group_map(m_config.prime_tower_blend_group.values, used,
++                                                                           m_config.prime_tower_blending);
++            const auto in_group = [&](unsigned int filament, int group) {
++                return filament < blend_map.size() && blend_map[filament] == group;
++            };
++            // A finish-only TCR can still carry the tool WipeTower2 was seeded with, which for a
++            // blended tower may be a filament that does not belong on it. Point those at the
++            // filament that actually purges here so append_tcr2 emits them with that tool.
++            auto stamp = [&](std::vector<WipeTower::ToolChangeResult> &layer, const Vec2f &pos, int group) {
++                int carrier = -1;
++                for (const WipeTower::ToolChangeResult &tcr : layer)
++                    if (tcr.new_tool >= 0 && in_group(unsigned(tcr.new_tool), group)) {
++                        carrier = tcr.new_tool;
++                        break;
++                    }
+                 for (WipeTower::ToolChangeResult &tcr : layer) {
++                    if (carrier >= 0 && (tcr.new_tool < 0 || !in_group(unsigned(tcr.new_tool), group))) {
++                        tcr.initial_tool = carrier;
++                        tcr.new_tool     = carrier;
++                    }
+                     tcr.has_tower_pos  = true;
+                     tcr.tower_pos      = pos;
+-                    tcr.tower_filament = int(filament);
++                    tcr.tower_filament = tcr.new_tool;
++                    tcr.tower_group    = group;
+                     tcr.force_travel   = true;
+-                    // Dummy finish_layer TCRs inherit WipeTower2's m_current_tool, which generate()
+-                    // seeds from the first real toolchange's old_tool. A same-filament first layer
+-                    // then lands as new_tool != this tower's filament, and append_tcr2 throws.
+-                    if (tcr.new_tool != int(filament) && tcr.initial_tool == tcr.new_tool) {
+-                        tcr.initial_tool = int(filament);
+-                        tcr.new_tool     = int(filament);
+-                    }
+                 }
+             };
+ 
+-            for (size_t used_order = 0; used_order < used.size(); ++used_order) {
+-                const unsigned int filament = used[used_order];
++            const std::vector<int> groups = prime_tower_blend_groups_in_use(m_config.prime_tower_blend_group.values, used,
++                                                                            m_config.prime_tower_blending);
++            for (size_t group_order = 0; group_order < groups.size(); ++group_order) {
++                const int group = groups[group_order];
++                unsigned int first_member = used.front();
++                for (unsigned int filament : used)
++                    if (in_group(filament, group)) {
++                        first_member = filament;
++                        break;
++                    }
+                 Vec2f pos;
+                 const bool stored = independent_wipe_tower_stored_pos(m_config.independent_wipe_tower_x.values, m_config.independent_wipe_tower_y.values,
+-                                                                      independent_wipe_tower_pos_index(m_plate_index, int(filament)), pos);
++                                                                      independent_wipe_tower_pos_index(m_plate_index, group), pos);
+                 if (!stored)
+-                    pos = resolve_independent_tower_pos(*this, base_pos, used_order, filament, spacing,
++                    pos = resolve_independent_tower_pos(*this, base_pos, group_order, unsigned(group), spacing,
+                                                         float(m_config.prime_tower_width), float(m_config.prime_tower_width),
+                                                         float(std::max(0., m_config.prime_tower_brim_width.value)));
+ 
+-                WipeTower2 wipe_tower(m_config, m_default_region_config, m_plate_index, m_origin, wipe_volumes, filament);
++                WipeTower2 wipe_tower(m_config, m_default_region_config, m_plate_index, m_origin, wipe_volumes, first_member);
+                 wipe_tower.set_sparse_layers_skipped(true);
+                 wipe_tower.set_independent_tower(true);
+                 for (size_t i = 0; i < number_of_extruders; ++i)
+                     wipe_tower.set_extruder(i, m_config);
+ 
+-                auto plan_visit = [&](float z, float height, unsigned int old_tool, float volume) {
+-                    if (old_tool == filament) {
++                auto plan_switch = [&](float z, float height, unsigned int old_tool, unsigned int new_tool, float volume) {
++                    if (old_tool == new_tool) {
+                         // WipeTower2::plan_toolchange ignores same-tool layers. Invent a different
+-                        // old tool so the layer is a real visit onto this tower's filament.
++                        // old tool so a layer that keeps the same filament still prints the tower.
+                         if (number_of_extruders < 2)
+                             return false;
+-                        old_tool = (filament + 1) % number_of_extruders;
+-                        if (old_tool == filament)
++                        old_tool = (new_tool + 1) % number_of_extruders;
++                        if (old_tool == new_tool)
+                             return false;
+                         volume = std::max(volume, float(m_config.prime_volume));
+                     }
+-                    wipe_tower.plan_toolchange(z, height, old_tool, filament, volume);
++                    wipe_tower.plan_toolchange(z, height, old_tool, new_tool, volume);
+                     return true;
+                 };
+ 
+-                bool started = false;
+                 std::vector<size_t> planned_indices;
++                // Stack the tower on its own Z. Planning at the object layer Z leaves a hole
++                // wherever this group is idle, which the preview shows as slabs in the air.
++                float next_z = 0.f;
++                bool  first_tower_layer = true;
+                 for (size_t li = 0; li < independent_layers.size(); ++li) {
+                     const IndependentLayerPlan &layer = independent_layers[li];
+-                    bool planned = false;
++                    // One material owns the layer. The last toolchange into this tower wins, so a
++                    // tool change starts a new layer of that material instead of stacking several
++                    // materials side by side or leaving each colour as its own sparse tower.
++                    bool          have_owner = false;
++                    unsigned int  owner      = 0;
++                    unsigned int  old_tool   = 0;
++                    float         volume     = float(m_config.prime_volume);
++                    bool          switched   = false;
+                     for (const IndependentLayerTC &tc : layer.tcs) {
+-                        if (tc.dummy || tc.new_tool != filament)
++                        if (tc.dummy || !in_group(tc.new_tool, group))
+                             continue;
+-                        if (plan_visit(layer.z, layer.height, tc.old_tool, tc.volume)) {
+-                            planned = true;
+-                            started = true;
+-                        }
++                        owner      = tc.new_tool;
++                        old_tool   = tc.old_tool;
++                        volume     = tc.volume;
++                        switched   = true;
++                        have_owner = true;
+                     }
+-                    if (!started && std::find(layer.extruders.begin(), layer.extruders.end(), filament) != layer.extruders.end()) {
+-                        if (plan_visit(layer.z, layer.height, filament, float(m_config.prime_volume))) {
+-                            planned = true;
+-                            started = true;
+-                        }
++                    if (!switched && !layer.tcs.empty() && layer.tcs.front().dummy && in_group(layer.tcs.front().new_tool, group) &&
++                        std::find(layer.extruders.begin(), layer.extruders.end(), layer.tcs.front().new_tool) != layer.extruders.end()) {
++                        owner      = layer.tcs.front().new_tool;
++                        old_tool   = owner;
++                        have_owner = true;
+                     }
+-                    if (planned)
++                    if (!have_owner)
++                        continue;
++                    float height = layer.height;
++                    if (first_tower_layer) {
++                        const float initial_h = float(m_config.initial_layer_print_height.value);
++                        if (initial_h > 0.f)
++                            height = initial_h;
++                    }
++                    next_z += height;
++                    if (plan_switch(next_z, height, old_tool, owner, volume)) {
+                         planned_indices.push_back(li);
++                        first_tower_layer = false;
++                    }
+                 }
+ 
+                 std::vector<std::vector<WipeTower::ToolChangeResult>> generated;
+@@ -5150,12 +5199,12 @@ void Print::_make_wipe_tower()
+                 }
+ 
+                 for (size_t gi = 0; gi < generated.size() && gi < planned_indices.size(); ++gi) {
+-                    stamp(generated[gi], pos, filament);
++                    stamp(generated[gi], pos, group);
+                     append(m_wipe_tower_data.tool_changes[planned_indices[gi]], std::move(generated[gi]));
+                 }
+ 
+                 WipeTowerData::IndependentTower tower;
+-                tower.filament_id      = filament;
++                tower.filament_id      = unsigned(group);
+                 tower.pos              = pos;
+                 tower.depth            = wipe_tower.get_depth();
+                 tower.width            = wipe_tower.width();
+@@ -5184,7 +5233,7 @@ void Print::_make_wipe_tower()
+                         pos = clamped;
+                         for (auto &layer : m_wipe_tower_data.tool_changes)
+                             for (WipeTower::ToolChangeResult &tcr : layer)
+-                                if (tcr.tower_filament == int(filament))
++                                if (tcr.tower_group == group)
+                                     tcr.tower_pos = pos;
+                     }
+                 }
+diff --git a/src/libslic3r/Print.hpp b/src/libslic3r/Print.hpp
+index f18b1532ca..4be8bc98ab 100644
+--- a/src/libslic3r/Print.hpp
++++ b/src/libslic3r/Print.hpp
+@@ -797,7 +797,7 @@ struct WipeTowerData
+     // option is off, so the rest of the pipeline keeps using the single-tower fields above.
+     struct IndependentTower
+     {
+-        unsigned int                     filament_id = 0; // 0-based
++        unsigned int                     filament_id = 0; // 0-based blending group (equals the filament when each has its own tower)
+         Vec2f                            pos         = Vec2f::Zero();
+         float                            depth       = 0.f;
+         float                            width       = 0.f;
+diff --git a/src/libslic3r/PrintConfig.cpp b/src/libslic3r/PrintConfig.cpp
+index 8612a1af8d..527a19b07b 100644
+--- a/src/libslic3r/PrintConfig.cpp
++++ b/src/libslic3r/PrintConfig.cpp
+@@ -646,6 +646,13 @@ static const t_config_enum_values s_keys_map_PrimeVolumeMode = {
+ };
+ CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(PrimeVolumeMode)
+ 
++//Orca
++static t_config_enum_values s_keys_map_WaveOverhangPattern {
++    { "monotonic", int(WaveOverhangPattern::Monotonic) },
++    { "zigzag", int(WaveOverhangPattern::ZigZag) }
++};
++CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(WaveOverhangPattern)
++
+ //BBS
+ std::string get_extruder_variant_string(ExtruderType extruder_type, NozzleVolumeType nozzle_volume_type)
+ {
+@@ -1844,6 +1851,16 @@ void PrintConfigDef::init_fff_params()
+     def->nullable = true;
+     def->set_default_value(new ConfigOptionFloatsOrPercentsNullable{FloatOrPercent(150, true)});
+ 
++    def = this->add("wo_bridge_speed", coFloats);
++    def->label = L("Wave speed");
++    def->category = L("Speed");
++    def->tooltip = L("Speed of wave overhangs/bridges. Default value is 2 mm/s.");
++    def->sidetext = L("mm/s");
++    def->min = 0.1;
++    def->mode = comExpert;
++    def->nullable = true;
++    def->set_default_value(new ConfigOptionFloatsNullable{2.});
++
+     def = this->add("brim_width", coFloat);
+     def->label = L("Brim width");
+     def->category = L("Support");
+@@ -5560,6 +5577,36 @@ void PrintConfigDef::init_fff_params()
+     def->mode = comAdvanced;
+     def->set_default_value(new ConfigOptionBool(false));
+ 
++    def = this->add("wo_enabled", coBool);
++    def->label = L("Wave overhangs enabled");
++    def->category = L("Quality");
++    def->tooltip = L("Enable wave overhangs");
++    def->mode = comExpert;
++    def->set_default_value(new ConfigOptionBool(false));
++
++    def = this->add("wo_density", coPercent);
++    def->label = L("Wave density");
++    def->category = L("Quality");
++    def->tooltip = L("A higher value will decrease the distance between waves. Calculated as a function of nozzle diameter");
++    def->sidetext = L("%");
++    def->min = 100;
++    def->max = 200;
++    def->max_literal = 10;
++    def->mode = comExpert;
++    def->set_default_value(new ConfigOptionPercent(120));
++
++    def = this->add("wo_pattern", coEnum);
++    def->label = L("Wave pattern");
++    def->category = L("Quality");
++    def->tooltip = L("The pattern to use when printing wave overhangs. Monotonic will start each wave from the end that has spent the most time cooling.");
++    def->enum_keys_map = &ConfigOptionEnum<WaveOverhangPattern>::get_enum_values();
++    def->enum_values.push_back("monotonic");
++    def->enum_values.push_back("zigzag");
++    def->enum_labels.push_back(L("Monotonic"));
++    def->enum_labels.push_back(L("Zigzag"));
++    def->mode = comExpert;
++    def->set_default_value(new ConfigOptionEnum<WaveOverhangPattern>(WaveOverhangPattern::ZigZag));
++
+     def = this->add("outer_wall_filament_id", coInt);
+     def->gui_type = ConfigOptionDef::GUIType::i_enum_open;
+     def->label = L("Outer walls");
+@@ -7601,6 +7648,34 @@ void PrintConfigDef::init_fff_params()
+     def->mode    = comAdvanced;
+     def->set_default_value(new ConfigOptionBool(false));
+ 
++    def = this->add("prime_tower_blending", coBool);
++    def->label = L("Blending");
++    def->tooltip = L("Experimental. With Independent towers, put several materials on one tower.\n"
++                     "Add a row, pick a material from the filament list and the tower it purges into. "
++                     "Materials that share a tower are printed there, one material per layer: a tool change "
++                     "starts the next layer in the new material. Materials with no row keep a tower of their own.\n\n"
++                     "The multimaterial tower is unchanged and still needs exactly two filaments.");
++    def->mode = comAdvanced;
++    def->set_default_value(new ConfigOptionBool(false));
++
++    def = this->add("prime_tower_blend_group", coInts);
++    def->gui_type = ConfigOptionDef::GUIType::i_enum_open;
++    def->label = L("Filament");
++    def->tooltip = L("Experimental. Used only by Independent towers.\n\n"
++                     "Add a material and the tower it should purge into. Materials that share a "
++                     "tower are printed on top of each other. A material with no row keeps its own tower.\n\n"
++                     "The multimaterial tower is unchanged and still needs exactly two filaments.");
++    def->enum_values.push_back("1");
++    def->enum_values.push_back("2");
++    def->enum_values.push_back("3");
++    def->enum_values.push_back("4");
++    def->enum_labels.push_back(L("Tower 1"));
++    def->enum_labels.push_back(L("Tower 2"));
++    def->enum_labels.push_back(L("Tower 3"));
++    def->enum_labels.push_back(L("Tower 4"));
++    def->mode = comAdvanced;
++    def->set_default_value(new ConfigOptionInts{0});
++
+     def = this->add("flush_volumes_vector", coFloats);
+     // BBS: remove _L()
+     def->label = ("Purging volumes - load/unload volumes");
+@@ -9445,6 +9520,7 @@ std::set<std::string> print_options_with_variant = {
+     "slowdown_for_curled_perimeters",
+     "bridge_speed",
+     "internal_bridge_speed",
++    "wo_bridge_speed",
+     "gap_infill_speed",
+     "support_speed",
+     "support_interface_speed",
+@@ -9540,7 +9616,10 @@ std::set<std::string> printer_extruder_options = {
+     "extruder_printable_height",
+     "min_layer_height",
+     "max_layer_height",
+-    "extruder_max_nozzle_count"     // Per-extruder max (sub-)nozzle count
++    "extruder_max_nozzle_count",    // Per-extruder max (sub-)nozzle count
++    // Not a printer extruder: listed here so Tab::switch_excluder does not collapse
++    // the per-filament blend-tower indices onto the current nozzle variant.
++    "prime_tower_blend_group"
+ };
+ 
+ std::set<std::string> printer_options_with_variant_1 = {
+diff --git a/src/libslic3r/PrintConfig.hpp b/src/libslic3r/PrintConfig.hpp
+index 5e96127730..5ef982f0a6 100644
+--- a/src/libslic3r/PrintConfig.hpp
++++ b/src/libslic3r/PrintConfig.hpp
+@@ -544,6 +544,11 @@ enum PrimeVolumeMode {
+     pvmFast
+ };
+ 
++enum class WaveOverhangPattern : int {
++    Monotonic,
++    ZigZag,
++};
++
+ extern std::string get_extruder_variant_string(ExtruderType extruder_type, NozzleVolumeType nozzle_volume_type);
+ 
+ // Base slot lookup: scans a variant list (paired with its 1-based extruder/filament ids) for the
+@@ -695,6 +700,7 @@ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(PerimeterGeneratorType)
+ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(ToolChangeOrderingType)
+ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(PowerLossRecoveryMode)
+ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(SurfaceFillOrder)
++CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(WaveOverhangPattern)
+ 
+ #undef CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS
+ 
+@@ -1453,6 +1459,12 @@ PRINT_CONFIG_CLASS_DEFINE(
+     ((ConfigOptionBool, zaa_dont_alternate_fill_direction))
+     ((ConfigOptionFloat, zaa_min_z))
+     ((ConfigOptionFloat, zaa_minimize_perimeter_height))
++
++    // Orca: Wave Overhangs
++    ((ConfigOptionBool, wo_enabled))
++    ((ConfigOptionPercent, wo_density))
++    ((ConfigOptionEnum<WaveOverhangPattern>, wo_pattern))
++    ((ConfigOptionFloatsNullable, wo_bridge_speed))
+     )
+ 
+ PRINT_CONFIG_CLASS_DEFINE(
+@@ -1863,6 +1875,10 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
+     ((ConfigOptionBool,               prime_tower_enable_framework))
+     ((ConfigOptionBool,               prime_tower_multimaterial))
+     ((ConfigOptionBool,               prime_tower_independent))
++    // 1-based tower slot per filament (1..4). Filaments that share a slot purge on one
++    // independent tower. Empty / out of range means filament i+1, clamped to 4.
++    ((ConfigOptionInts,               prime_tower_blend_group))
++    ((ConfigOptionBool,               prime_tower_blending))
+     // BBS: change wipe_tower_x and wipe_tower_y data type to floats to add partplate logic
+     ((ConfigOptionFloats,             wipe_tower_x))
+     ((ConfigOptionFloats,             wipe_tower_y))
+diff --git a/src/slic3r/GUI/ConfigManipulation.cpp b/src/slic3r/GUI/ConfigManipulation.cpp
+index 85894a6ce0..17efca0e3b 100644
+--- a/src/slic3r/GUI/ConfigManipulation.cpp
++++ b/src/slic3r/GUI/ConfigManipulation.cpp
+@@ -1031,6 +1031,11 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
+     for (auto el : {"zaa_minimize_perimeter_height", "zaa_min_z", "zaa_dont_alternate_fill_direction", "ironing_expansion"})
+         toggle_line(el, has_zaa);
+ 
++    bool wo_enabled = config->opt_bool("wo_enabled");
++    for (auto el : {"wo_density", "wo_pattern"})
++        toggle_line(el, wo_enabled);
++    toggle_line("wo_bridge_speed", wo_enabled, variant_index);
++
+     bool have_sequential_printing = (config->opt_enum<PrintSequence>("print_sequence") == PrintSequence::ByObject);
+     // for (auto el : { "extruder_clearance_radius", "extruder_clearance_height_to_rod", "extruder_clearance_height_to_lid" })
+     //     toggle_field(el, have_sequential_printing);
+@@ -1074,6 +1079,7 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
+     const bool have_independent_towers  = config->opt_bool("prime_tower_independent");
+     toggle_line("prime_tower_multimaterial", have_prime_tower && supports_wipe_tower_2 && !have_independent_towers);
+     toggle_line("prime_tower_independent", have_prime_tower && supports_wipe_tower_2 && !have_multimaterial_tower);
++    toggle_line("prime_tower_blending", have_prime_tower && supports_wipe_tower_2 && have_independent_towers);
+ 
+     WipeTowerWallType wipe_tower_wall_type = config->opt_enum<WipeTowerWallType>("wipe_tower_wall_type");
+     bool have_rib_wall = (wipe_tower_wall_type == WipeTowerWallType::wtwRib)&&have_prime_tower;
+diff --git a/src/slic3r/GUI/Field.cpp b/src/slic3r/GUI/Field.cpp
+index 74ef3f87c8..afe52a8f8a 100644
+--- a/src/slic3r/GUI/Field.cpp
++++ b/src/slic3r/GUI/Field.cpp
+@@ -1728,7 +1728,7 @@ void Choice::set_value(const boost::any& value, bool change_event)
+ 	case coString:
+ 	case coStrings: {
+ 		wxString text_value;
+-		if (m_opt.type == coInt)
++		if (m_opt.type == coInt || m_opt.type == coInts)
+ 			text_value = wxString::Format(_T("%i"), int(boost::any_cast<int>(value)));
+ 		else
+ 			text_value = boost::any_cast<wxString>(value);
+@@ -1930,7 +1930,7 @@ boost::any& Choice::get_value()
+             get_value_by_opt_type(ret_str);
+         else if (m_opt.type == coFloatOrPercent)
+             m_value = m_opt.enum_values[ret_enum];
+-        else if (m_opt.type == coInt)
++        else if (m_opt.type == coInt || m_opt.type == coInts)
+             m_value = atoi(m_opt.enum_values[ret_enum].c_str());
+         else
+             m_value = string_to_double_decimal_point(m_opt.enum_values[ret_enum]);
+diff --git a/src/slic3r/GUI/GLCanvas3D.cpp b/src/slic3r/GUI/GLCanvas3D.cpp
+index 9e56212898..0d25159556 100644
+--- a/src/slic3r/GUI/GLCanvas3D.cpp
++++ b/src/slic3r/GUI/GLCanvas3D.cpp
+@@ -3039,14 +3039,32 @@ void GLCanvas3D::reload_scene(bool refresh_immediately, bool force_full_scene_re
+                     const auto *iy = proj_cfg.option<ConfigOptionFloatsNullable>("independent_wipe_tower_y");
+                     const auto &generated = current_print->wipe_tower_data().independent_towers;
+                     const Vec2d plate_size = part_plate->get_size();
+-                    for (size_t i = 0; i < plate_extruders.size(); ++i) {
+-                        const int filament_1based = plate_extruders[i];
+-                        const int filament_0      = filament_1based - 1;
+-                        const int obj_idx         = independent_wipe_tower_object_idx(plate_id, filament_0);
++                    const auto *blend = dconfig.option<ConfigOptionInts>("prime_tower_blend_group");
++                    const std::vector<int> blend_values = blend ? blend->values : std::vector<int>{};
++                    std::vector<unsigned int> plate_filaments;
++                    plate_filaments.reserve(plate_extruders.size());
++                    for (int filament_1based_src : plate_extruders)
++                        plate_filaments.push_back(unsigned(filament_1based_src - 1));
++                    const bool blending = dconfig.option("prime_tower_blending") && dconfig.opt_bool("prime_tower_blending");
++                    const std::vector<int> blend_map = prime_tower_blend_group_map(blend_values, plate_filaments, blending);
++                    std::vector<int> group_ids;
++                    std::vector<int> group_filaments;
++                    for (unsigned int f0 : plate_filaments) {
++                        const int g = (f0 < blend_map.size()) ? blend_map[f0] : int(f0);
++                        if (std::find(group_ids.begin(), group_ids.end(), g) == group_ids.end()) {
++                            group_ids.push_back(g);
++                            group_filaments.push_back(int(f0));
++                        }
++                    }
++                    for (size_t i = 0; i < group_ids.size(); ++i) {
++                        const int group           = group_ids[i];
++                        const int filament_0      = group_filaments[i];
++                        const int filament_1based = filament_0 + 1;
++                        const int obj_idx         = independent_wipe_tower_object_idx(plate_id, group);
+                         bool  have_generated = false;
+                         const WipeTowerData::IndependentTower *gt = nullptr;
+                         for (const auto &t : generated)
+-                            if (int(t.filament_id) == filament_0) {
++                            if (int(t.filament_id) == group) {
+                                 gt = &t;
+                                 have_generated = current_print->is_step_done(psWipeTower) && t.wipe_tower_mesh_data.has_value();
+                                 break;
+@@ -3054,7 +3072,7 @@ void GLCanvas3D::reload_scene(bool refresh_immediately, bool force_full_scene_re
+                         Vec2f pos;
+                         if (!independent_wipe_tower_stored_pos(ix ? ix->values : std::vector<double>{},
+                                                                iy ? iy->values : std::vector<double>{},
+-                                                               independent_wipe_tower_pos_index(plate_id, filament_0), pos)) {
++                                                               independent_wipe_tower_pos_index(plate_id, group), pos)) {
+                             // No drag has been stored yet: keep the last generated placement, or
+                             // the auto grid before the first slice.
+                             if (gt)
+diff --git a/src/slic3r/GUI/Tab.cpp b/src/slic3r/GUI/Tab.cpp
+index 901e27b65f..1c32f86a80 100644
+--- a/src/slic3r/GUI/Tab.cpp
++++ b/src/slic3r/GUI/Tab.cpp
+@@ -15,6 +15,7 @@
+ 
+ #include <wx/app.h>
+ #include <wx/button.h>
++#include <wx/choice.h>
+ #include <wx/scrolwin.h>
+ #include <wx/sizer.h>
+ 
+@@ -2693,6 +2694,234 @@ void Tab::update_frequently_changed_parameters()
+     }
+ }
+ 
++// Pairing list for independent towers: each row is one material and the tower it shares.
++// A material with no row keeps a tower of its own. 0 in the config means "no row".
++class PrimeTowerBlendPanel : public wxPanel
++{
++public:
++    PrimeTowerBlendPanel(wxWindow* parent, DynamicPrintConfig* config, std::function<void()> on_changed)
++        : wxPanel(parent), m_config(config), m_on_changed(std::move(on_changed))
++    {
++        auto* outer = new wxBoxSizer(wxVERTICAL);
++        m_rows      = new wxBoxSizer(wxVERTICAL);
++        outer->Add(m_rows, 0, wxEXPAND);
++        auto* add = new wxButton(this, wxID_ANY, _L("Add"));
++        add->Bind(wxEVT_BUTTON, [this](wxCommandEvent&) {
++            const int filament = first_free_filament();
++            if (filament < 0)
++                return;
++            add_row(filament, 1);
++            write();
++        });
++        outer->Add(add, 0, wxTOP, FromDIP(4));
++        SetSizer(outer);
++        reload();
++    }
++
++private:
++    struct FilamentChoice
++    {
++        int      index;
++        wxString label;
++    };
++    struct Row
++    {
++        wxBoxSizer* sizer    = nullptr;
++        wxChoice*        material = nullptr;
++        wxChoice*        tower    = nullptr;
++        std::vector<int> material_ids;
++    };
++
++    DynamicPrintConfig*    m_config;
++    std::function<void()>  m_on_changed;
++    wxBoxSizer*         m_rows = nullptr;
++    std::vector<Row>    m_row_widgets;
++    bool                m_writing = false;
++
++    static bool legacy_identity(const std::vector<int>& groups)
++    {
++        if (groups.empty())
++            return false;
++        for (size_t i = 0; i < groups.size(); ++i)
++            if (groups[i] != int(std::min(i + 1, size_t(4))))
++                return false;
++        return true;
++    }
++
++    std::vector<FilamentChoice> filament_choices() const
++    {
++        std::vector<FilamentChoice> out;
++        auto* bundle = wxGetApp().preset_bundle;
++        if (!bundle)
++            return out;
++        const auto& presets = bundle->filament_presets;
++        for (size_t i = 0; i < presets.size() && i < 16; ++i) {
++            wxString name = wxString::Format("%s %d", _L("Filament"), int(i + 1));
++            if (const Preset* fp = bundle->filaments.find_preset(presets[i], false)) {
++                std::string raw = fp->name;
++                const auto at = raw.find(" @");
++                if (at != std::string::npos)
++                    raw.resize(at);
++                if (!raw.empty())
++                    name = from_u8(raw);
++            }
++            out.push_back({int(i), name});
++        }
++        return out;
++    }
++
++    int selected_filament(const Row& row) const
++    {
++        if (!row.material)
++            return -1;
++        const int sel = row.material->GetSelection();
++        if (sel < 0 || sel >= int(row.material_ids.size()))
++            return -1;
++        return row.material_ids[size_t(sel)];
++    }
++
++    int first_free_filament() const
++    {
++        std::vector<bool> used(16, false);
++        for (const Row& row : m_row_widgets) {
++            const int filament = selected_filament(row);
++            if (filament >= 0 && filament < 16)
++                used[size_t(filament)] = true;
++        }
++        for (const FilamentChoice& choice : filament_choices())
++            if (!used[size_t(choice.index)])
++                return choice.index;
++        return -1;
++    }
++
++    void fill_material(wxChoice* choice, int selected)
++    {
++        std::vector<bool> taken(16, false);
++        for (const Row& row : m_row_widgets) {
++            if (!row.material || row.material == choice)
++                continue;
++            const int filament = selected_filament(row);
++            if (filament >= 0 && filament < 16)
++                taken[size_t(filament)] = true;
++        }
++        const int keep = selected;
++        choice->Clear();
++        Row* owner = nullptr;
++        for (Row& row : m_row_widgets)
++            if (row.material == choice)
++                owner = &row;
++        if (owner)
++            owner->material_ids.clear();
++        int select_at = 0;
++        for (const FilamentChoice& item : filament_choices()) {
++            if (taken[size_t(item.index)] && item.index != keep)
++                continue;
++            choice->Append(item.label);
++            if (owner)
++                owner->material_ids.push_back(item.index);
++            if (item.index == keep)
++                select_at = int(owner ? owner->material_ids.size() : 1) - 1;
++        }
++        if (choice->GetCount() > 0)
++            choice->SetSelection(select_at);
++    }
++
++    void add_row(int filament, int tower)
++    {
++        Row row;
++        row.sizer    = new wxBoxSizer(wxHORIZONTAL);
++        row.material = new wxChoice(this, wxID_ANY);
++        row.tower    = new wxChoice(this, wxID_ANY);
++        for (int t = 1; t <= 4; ++t)
++            row.tower->Append(wxString::Format("%s %d", _L("Tower"), t));
++        row.tower->SetSelection(std::max(0, std::min(3, tower - 1)));
++        auto* remove = new wxButton(this, wxID_ANY, "-", wxDefaultPosition, wxSize(FromDIP(28), -1));
++        m_row_widgets.push_back(row);
++        fill_material(row.material, filament);
++        row.sizer->Add(row.material, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(6));
++        row.sizer->Add(row.tower, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(6));
++        row.sizer->Add(remove, 0, wxALIGN_CENTER_VERTICAL);
++        m_rows->Add(row.sizer, 0, wxEXPAND | wxBOTTOM, FromDIP(4));
++        row.material->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) {
++            if (m_writing)
++                return;
++            refresh_materials();
++            write();
++        });
++        row.tower->Bind(wxEVT_CHOICE, [this](wxCommandEvent&) {
++            if (m_writing)
++                return;
++            write();
++        });
++        remove->Bind(wxEVT_BUTTON, [this, material = row.material](wxCommandEvent&) { remove_row(material); });
++        Layout();
++    }
++
++    void refresh_materials()
++    {
++        m_writing = true;
++        for (Row& row : m_row_widgets)
++            fill_material(row.material, selected_filament(row));
++        m_writing = false;
++    }
++
++    void remove_row(wxChoice* material)
++    {
++        for (auto it = m_row_widgets.begin(); it != m_row_widgets.end(); ++it) {
++            if (it->material != material)
++                continue;
++            it->sizer->Clear(true);
++            m_rows->Detach(it->sizer);
++            delete it->sizer;
++            m_row_widgets.erase(it);
++            break;
++        }
++        refresh_materials();
++        write();
++        Layout();
++        if (GetParent())
++            GetParent()->Layout();
++    }
++
++    void reload()
++    {
++        m_writing = true;
++        auto* opt = dynamic_cast<ConfigOptionInts*>(m_config->option("prime_tower_blend_group"));
++        if (opt && !legacy_identity(opt->values)) {
++            for (size_t i = 0; i < opt->values.size() && i < 16; ++i)
++                if (opt->values[i] >= 1 && opt->values[i] <= 4)
++                    add_row(int(i), opt->values[i]);
++        }
++        m_writing = false;
++        Layout();
++    }
++
++    void write()
++    {
++        if (m_writing)
++            return;
++        auto* opt = dynamic_cast<ConfigOptionInts*>(m_config->option("prime_tower_blend_group"));
++        if (!opt)
++            return;
++        std::vector<int> values(16, 0);
++        int              max_used = 0;
++        bool             any      = false;
++        for (const Row& row : m_row_widgets) {
++            const int filament = selected_filament(row);
++            const int tower    = row.tower->GetSelection() + 1;
++            if (filament < 0 || filament >= 16 || tower < 1)
++                continue;
++            values[size_t(filament)] = tower;
++            max_used                 = std::max(max_used, filament);
++            any                      = true;
++        }
++        values.resize(any ? size_t(max_used) + 1 : 1);
++        opt->values = values;
++        if (m_on_changed)
++            m_on_changed();
++    }
++};
++
+ //BBS: BBS new parameter list
+ void TabPrint::build()
+ {
+@@ -2837,6 +3066,9 @@ void TabPrint::build()
+         optgroup->append_single_option_line("overhang_reverse", "quality_settings_overhangs#reverse-on-even");
+         optgroup->append_single_option_line("overhang_reverse_internal_only", "quality_settings_overhangs#reverse-internal-only");
+         optgroup->append_single_option_line("overhang_reverse_threshold", "quality_settings_overhangs#reverse-threshold");
++        optgroup->append_single_option_line("wo_enabled", "quality_settings_overhangs#wo_enabled");
++        optgroup->append_single_option_line("wo_density", "quality_settings_overhangs#wo_density");
++        optgroup->append_single_option_line("wo_pattern", "quality_settings_overhangs#wo_pattern");
+ 
+     page = add_options_page(L("Strength"), "custom-gcode_strength"); // ORCA: icon only visible on placeholders
+         optgroup = page->new_optgroup(L("Walls"), L"param_wall");
+@@ -2940,6 +3172,8 @@ void TabPrint::build()
+         line.append_option(optgroup->get_option("overhang_4_4_speed", 0));
+         optgroup->append_line(line);
+         optgroup->append_separator();
++        optgroup->append_single_option_line("wo_bridge_speed", "", 0);
++        optgroup->append_separator();
+         line = { L("Bridge"), L("Set speed for external and internal bridges") };
+         line.append_option(optgroup->get_option("bridge_speed", 0));
+         line.append_option(optgroup->get_option("internal_bridge_speed", 0));
+@@ -3077,6 +3311,24 @@ void TabPrint::build()
+         optgroup->append_single_option_line("wipe_tower_use_first_layer_height", "multimaterial_settings_prime_tower#no-sparse-layers");
+         optgroup->append_single_option_line("single_extruder_multi_material_priming", "multimaterial_settings_prime_tower");
+ 
++        optgroup = page->new_optgroup(L("Blending"), L"param_tower");
++        m_blend_group = optgroup.get();
++        optgroup->append_single_option_line("prime_tower_blending", "multimaterial_settings_prime_tower");
++        {
++            Line line{"", ""};
++            line.full_width = 1;
++            line.widget = [this](wxWindow* parent) -> wxSizer* {
++                auto* panel = new PrimeTowerBlendPanel(parent, m_config, [this]() {
++                    this->load_key_value("prime_tower_blend_group", 0, true);
++                });
++                m_blend_panel = panel;
++                auto* wrap = new wxBoxSizer(wxVERTICAL);
++                wrap->Add(panel, 0, wxEXPAND);
++                return wrap;
++            };
++            optgroup->append_line(line);
++        }
++
+         optgroup = page->new_optgroup(L("Filament for Features"), L"param_filament_for_features");
+         optgroup->append_single_option_line("outer_wall_filament_id", "multimaterial_settings_filament_for_features#outer-walls");
+         optgroup->append_single_option_line("inner_wall_filament_id", "multimaterial_settings_filament_for_features#inner-walls");
+@@ -3259,6 +3511,17 @@ void TabPrint::toggle_options()
+ 
+     m_config_manipulation.toggle_print_fff_options(m_config, int(intptr_t(m_extruder_switch->GetClientData())), m_type < Preset::TYPE_COUNT);
+ 
++    if (m_blend_group && m_blend_group->stb) {
++        const bool towers = m_config->has("prime_tower_independent") && m_config->opt_bool("enable_prime_tower") &&
++                            m_config->opt_bool("prime_tower_independent") && !m_config->opt_bool("prime_tower_multimaterial");
++        const bool blend = towers && m_config->has("prime_tower_blending") && m_config->opt_bool("prime_tower_blending");
++        m_blend_group->stb->Show(towers);
++        if (m_blend_panel)
++            m_blend_panel->Show(blend);
++        if (m_active_page && m_active_page->parent())
++            m_active_page->parent()->Layout();
++    }
++
+     Field *field = m_active_page->get_field("support_style");
+     auto   support_type = m_config->opt_enum<SupportType>("support_type");
+     if (auto choice = dynamic_cast<Choice*>(field)) {
+diff --git a/src/slic3r/GUI/Tab.hpp b/src/slic3r/GUI/Tab.hpp
+index c5879c6e94..38a2895fae 100644
+--- a/src/slic3r/GUI/Tab.hpp
++++ b/src/slic3r/GUI/Tab.hpp
+@@ -509,6 +509,9 @@ public:
+ 	void		clear_pages() override;
+ 	bool 		supports_printer_technology(const PrinterTechnology tech) const override { return tech == ptFFF; }
+ 
++	ConfigOptionsGroup* m_blend_group = nullptr;
++	wxWindow*           m_blend_panel = nullptr;
++
+ private:
+ 	ogStaticText*	m_recommended_thin_wall_thickness_description_line = nullptr;
+ 	ogStaticText*	m_top_bottom_shell_thickness_explanation = nullptr;
+
