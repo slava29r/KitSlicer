@@ -43,6 +43,14 @@
 		"10",
 		"10"
 	],
+	"bridge_acceleration": [
+		"0",
+		"0"
+	],
+	"overhang_totally_speed": [
+		"10",
+		"10"
+	],
 	"print_extruder_id": [
 		"1",
 		"1"
