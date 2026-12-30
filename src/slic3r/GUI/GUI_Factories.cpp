@@ -163,7 +163,17 @@ std::map<std::string, std::vector<SimpleSettingData>> SettingsFactory::PART_CATE
        {"fine_layer_travel_without_retraction", "", 21},
        {"fine_layer_z_from_above", "", 22},
        {"fine_layer_chain_passes", "", 23},
-       {"fine_layer_helical", "", 24}}},
+       {"fine_layer_helical", "", 24},
+       {"fuzzyficator", "", 25},
+       {"fuzzyficator_resolution", "", 25},
+       {"fuzzyficator_z_min", "", 25},
+       {"fuzzyficator_z_max", "", 25},
+       {"fuzzyficator_connect_walls", "", 25},
+       {"fuzzyficator_compensate_extrusion", "", 25},
+       {"fuzzyficator_lower_surface", "", 25},
+       {"fuzzyficator_top_surface", "", 25},
+       {"fuzzyficator_bridge_compensation_multiplier", "", 25},
+       {"fuzzyficator_min_support_distance", "", 25}}},
      {L("Strength"),
       {{"wall_loops", "", 1},
        {"top_shell_layers", L("Top solid layers"), 1},
@@ -241,7 +251,8 @@ std::map<std::string, std::vector<SimpleSettingData>> SettingsFactory::PART_CATE
        {"wave_bridge_speed", "", 16},
        {"fine_layer_speed", "", 17},
        {"fine_layer_acceleration", "", 18},
-       {"fine_layer_joint_speed", "", 19}}}};
+       {"fine_layer_joint_speed", "", 19},
+       {"fuzzyficator_speed", "", 20}}}};
 
 std::vector<std::string> SettingsFactory::get_options(const bool is_part)
 {

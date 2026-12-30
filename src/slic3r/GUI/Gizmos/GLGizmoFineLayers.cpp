@@ -171,7 +171,11 @@ void GLGizmoFineLayers::update_heat_map()
     m_rules.layer_height   = layer_height(*mo);
     m_rules.min_step       = m_min_step;
     m_rules.overhang_angle = m_overhang_angle;
-    const int         instance_idx = std::max(0, m_parent.get_selection().get_instance_idx());
+    if (mo->instances.empty())
+        return;
+    // get_instance_idx() is -1 when the selection spans several objects or
+    // instances; clamp to a real instance instead of indexing blindly.
+    const int         instance_idx = std::clamp(m_parent.get_selection().get_instance_idx(), 0, int(mo->instances.size()) - 1);
     const Transform3d instance     = mo->instances[instance_idx]->get_transformation().get_matrix();
 
     m_suggestions.clear();
@@ -182,6 +186,8 @@ void GLGizmoFineLayers::update_heat_map()
         if (! mv->is_model_part())
             continue;
         const TriangleMesh &mesh = mv->mesh();
+        if (mesh.its.indices.empty())
+            continue;
         m_suggestions.emplace_back(suggest_fine_layers(mesh.its, instance * mv->get_matrix(), m_rules));
         const FineLayerSuggestion &suggestion = m_suggestions.back();
 
@@ -243,6 +249,8 @@ void GLGizmoFineLayers::apply_suggestion()
     Plater::TakeSnapshot   snapshot(wxGetApp().plater(), _u8L("Apply fine layer suggestion"), UndoRedo::SnapshotType::GizmoAction);
     const ModelObjectPtrs &objects = wxGetApp().model().objects;
     const int              obj_idx = int(std::find(objects.begin(), objects.end(), mo) - objects.begin());
+    if (obj_idx < 0)
+        return;
     ModelVolume           *last    = nullptr;
     for (size_t part_idx = 0; part_idx < parts.size(); ++ part_idx) {
         const ModelVolume        &part       = *parts[part_idx];

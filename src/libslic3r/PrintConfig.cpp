@@ -5576,8 +5576,9 @@ void PrintConfigDef::init_fff_params()
     def = this->add("fuzzyficator", coBool);
     def->label = L("Fuzzyficator (non-planar fuzzy skin)");
     def->category = L("Others");
-    def->tooltip = L("Port of TengerTechnologies/Fuzzyficator: displaces Z randomly within fuzzyficator_z_min..z_max on top surfaces and overhang bridges, segmenting extrusion moves by fuzzyficator_resolution. Off by default.");
-    def->mode = comAdvanced;
+    def->tooltip = L("Port of TengerTechnologies/Fuzzyficator: displaces Z randomly within fuzzyficator_z_min..z_max on top surfaces and overhang bridges, segmenting extrusion moves by fuzzyficator_resolution. Off by default. Detailed parameters are in Advanced mode, under Others.");
+    // Simple mode: the toggle itself must be discoverable without Advanced.
+    def->mode = comSimple;
     def->set_default_value(new ConfigOptionBool(false));
 
     def = this->add("fuzzyficator_resolution", coFloat);
