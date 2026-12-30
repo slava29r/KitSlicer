@@ -1009,10 +1009,35 @@ static void slice_prime_tower(const DynamicPrintConfig &config, Print &print, Mo
 }
 
 TEST_CASE("The multimaterial prime tower gives each filament its own part of the footprint", "[WipeTower]")
+// The depth the tower of a print whose three filaments print on every layer is estimated at, and the depth
+// it is printed with.
+static std::pair<float, float> three_filament_tower_depths(const DynamicPrintConfig &config)
+{
+    const std::vector<std::vector<ConfigBase::SetDeserializeItem>> overrides = { {}, { { "extruder", "2" } }, { { "extruder", "3" } } };
+    Print print;
+    Model model;
+    init_print({ cube(10), cube(10), cube(10) }, print, model, config, &overrides);
+    const float estimated = print.wipe_tower_data(3).depth;
+    print.process();
+    return { estimated, print.wipe_tower_data().depth };
+}
+
+// The estimate must not come out below the printed depth. It may come out above it: the last purge of a layer
+// is shortened by what the tower walls print, which the estimate leaves out.
+static void check_tower_estimate(const std::pair<float, float> &depths, const std::string &wall_type)
+{
+    // The estimate of a rib tower includes the ends of its 8 mm ribs, the printed depth does not.
+    const double estimated = depths.first - (wall_type == "rib" ? 8. / std::sqrt(2.) : 0.);
+    const double printed   = depths.second;
+    CAPTURE(estimated, printed);
+    CHECK(estimated + 1e-4 >= printed);
+    CHECK(estimated <= 1.15 * printed);
+}
 // The depth a Type 2 tower of a single-extruder print that purges in the tower is estimated at, and the
 // depth it is printed with. Three filaments print on every layer, with flush volumes that depend on the order.
 static std::pair<float, float> semm_type2_tower_depths(const char *wall_type, const char *width, const char *extra_flow,
-                                                       const char *extra_spacing, const char *flush_multiplier)
+                                                       const char *extra_spacing, const char *flush_multiplier,
+                                                       const std::vector<ConfigBase::SetDeserializeItem> &settings = {})
 {
     DynamicPrintConfig config = tower_estimate_config(wall_type, 3);
     config.set_deserialize_strict({
@@ -1028,13 +1053,9 @@ static std::pair<float, float> semm_type2_tower_depths(const char *wall_type, co
         { "prime_tower_width",              width },
         { "wipe_tower_extra_flow",          extra_flow },
         { "wipe_tower_extra_spacing",       extra_spacing } });
-    const std::vector<std::vector<ConfigBase::SetDeserializeItem>> overrides = { {}, { { "extruder", "2" } }, { { "extruder", "3" } } };
-    Print print;
-    Model model;
-    init_print({ cube(10), cube(10), cube(10) }, print, model, config, &overrides);
-    const float estimated = print.wipe_tower_data(3).depth;
-    print.process();
-    return { estimated, print.wipe_tower_data().depth };
+    for (const auto &item : settings)
+        config.set_deserialize_strict({ item });
+    return three_filament_tower_depths(config);
 }
 
 TEST_CASE("A Type 2 tower that purges the flush volumes is estimated at the size it is printed", "[WipeTower][Regression]")
@@ -1048,11 +1069,55 @@ TEST_CASE("A Type 2 tower that purges the flush volumes is estimated at the size
         { "rectangle", "45", "100%", "150%", "1" },
         { "rib",       "45", "100%", "100%", "1" } }));
     CAPTURE(wall_type, width, extra_flow, extra_spacing, multiplier);
-    auto [estimated, printed] = semm_type2_tower_depths(wall_type, width, extra_flow, extra_spacing, multiplier);
-    CAPTURE(estimated, printed);
-    CHECK(estimated + 1e-4 >= printed);
-    // The last purge of a layer is shortened by what the tower walls print, which the estimate leaves out.
-    CHECK(estimated <= 1.15 * printed);
+    check_tower_estimate(semm_type2_tower_depths(wall_type, width, extra_flow, extra_spacing, multiplier), wall_type);
+}
+
+TEST_CASE("The ramming of the leaving filament counts in the Type 2 tower estimate", "[WipeTower][Regression]")
+{
+    // The ramming can take as much of the tower as a small flush volume.
+    const char *wall_type = GENERATE("rectangle", "rib");
+    const char *spacing   = GENERATE("100%", "150%");
+    CAPTURE(wall_type, spacing);
+    SECTION("a single extruder") {
+        const auto depths = semm_type2_tower_depths(wall_type, "60", "100%", spacing, "0.2", { { "enable_filament_ramming", "1" } });
+        check_tower_estimate(depths, wall_type);
+    }
+    SECTION("a multi-tool printer") {
+        const char *gap_wall = GENERATE("0", "1");
+        CAPTURE(gap_wall);
+        const auto depths = semm_type2_tower_depths(wall_type, "60", "100%", spacing, "1", {
+            { "single_extruder_multi_material",    "0" },
+            { "prime_volume",                      "45" },
+            { "prime_tower_skip_points",           gap_wall },
+            { "filament_multitool_ramming",        "1,1,1" },
+            { "filament_multitool_ramming_volume", "20,20,20" },
+            { "filament_multitool_ramming_flow",   "10,10,10" } });
+        check_tower_estimate(depths, wall_type);
+    }
+}
+
+TEST_CASE("Cyclic ordering reserves the change back to the first filament", "[WipeTower][Regression]")
+{
+    const char *wall_type = GENERATE("rectangle", "rib");
+    CAPTURE(wall_type);
+    SECTION("Type 1") {
+        DynamicPrintConfig config = tower_estimate_config(wall_type, 3);
+        config.set_deserialize_strict({
+            { "wipe_tower_type",       "type1" },
+            { "filament_prime_volume", "100,60,80" },
+            { "printable_area",        "0x0,1000x0,1000x1000,0x1000" },
+            { "wipe_tower_x",          "300" },
+            { "wipe_tower_y",          "100" },
+            { "toolchange_ordering",   "cyclic" } });
+        check_tower_estimate(three_filament_tower_depths(config), wall_type);
+    }
+    SECTION("Type 2 with the prime volume") {
+        check_tower_estimate(semm_type2_tower_depths(wall_type, "50", "100%", "100%", "1", {
+            { "purge_in_prime_tower", "0" }, { "toolchange_ordering", "cyclic" } }), wall_type);
+    }
+    SECTION("Type 2 with the flush volumes") {
+        check_tower_estimate(semm_type2_tower_depths(wall_type, "50", "100%", "100%", "1", { { "toolchange_ordering", "cyclic" } }), wall_type);
+    }
 }
 
 TEST_CASE("A two-nozzle Type2 tower is sized without the filament change length", "[WipeTower]")
