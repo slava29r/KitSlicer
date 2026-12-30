@@ -565,6 +565,20 @@ enum class ArgentumWallCount
     Most
 };
 
+// How Argentum walls turn around an inner corner with infill behind it.
+enum class ArgentumCornerType
+{
+    Sharp,
+    Round,
+    Chamfer
+};
+
+enum class ArgentumCornerWalls
+{
+    Inner,
+    All
+};
+
 // What fills the areas inside the Argentum walls that are too small for sparse infill.
 enum class ArgentumSmallAreas
 {
@@ -1001,6 +1015,8 @@ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(PerimeterGeneratorType)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(ArgentumNarrowSpaces)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(ArgentumSmallAreas)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(ArgentumWallCount)
+CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(ArgentumCornerType)
+CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(ArgentumCornerWalls)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(ToolChangeOrderingType)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(PowerLossRecoveryMode)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(ArcFittingMode)
@@ -1666,6 +1682,8 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionEnum<ArgentumSmallAreas>, argentum_small_areas))
     ((ConfigOptionEnum<ArgentumWallCount>, argentum_wall_count_preference))
     ((ConfigOptionFloatOrPercent,     argentum_min_inner_wall_length))
+    ((ConfigOptionEnum<ArgentumCornerType>, argentum_corner_type))
+    ((ConfigOptionEnum<ArgentumCornerWalls>, argentum_corner_walls))
     ((ConfigOptionFloat,              wall_maximum_resolution))
     ((ConfigOptionFloat,              wall_maximum_deviation))
     ((ConfigOptionFloat,              make_overhang_printable_angle))
