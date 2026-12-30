@@ -1965,6 +1965,24 @@ PRINT_CONFIG_CLASS_DEFINE_VIRTUAL(
     ((ConfigOptionBool,                 support_remaining_areas_after_wave_overhangs))
     )
 
+// Orca: Fuzzyficator (TengerTechnologies) options in their own class, so
+// PrintRegionBaseConfig stays under MSVC's macro nesting limit (C1009).
+PRINT_CONFIG_CLASS_DEFINE_VIRTUAL(
+    PrintRegionFuzzyConfig,
+
+    ((ConfigOptionBool,                 fuzzyficator))
+    ((ConfigOptionFloat,                fuzzyficator_resolution))
+    ((ConfigOptionFloat,                fuzzyficator_z_min))
+    ((ConfigOptionFloat,                fuzzyficator_z_max))
+    ((ConfigOptionBool,                 fuzzyficator_connect_walls))
+    ((ConfigOptionFloat,                fuzzyficator_speed))
+    ((ConfigOptionBool,                 fuzzyficator_compensate_extrusion))
+    ((ConfigOptionBool,                 fuzzyficator_lower_surface))
+    ((ConfigOptionBool,                 fuzzyficator_top_surface))
+    ((ConfigOptionFloat,                fuzzyficator_bridge_compensation_multiplier))
+    ((ConfigOptionFloat,                fuzzyficator_min_support_distance))
+    )
+
 PRINT_CONFIG_CLASS_DEFINE(
     MachineEnvelopeConfig,
 
@@ -2022,7 +2040,7 @@ PRINT_CONFIG_CLASS_DEFINE(
 // separate class so neither list exceeds MSVC's macro nesting limit (C1009).
 PRINT_CONFIG_CLASS_DERIVED_DEFINE0_LESS(
     PrintRegionConfig,
-    (PrintRegionBaseConfig, PrintRegionWaveConfig))
+    (PrintRegionBaseConfig, PrintRegionWaveConfig, PrintRegionFuzzyConfig))
 
 // This object is mapped to Perl as Slic3r::Config::GCode.
 PRINT_CONFIG_CLASS_DEFINE(

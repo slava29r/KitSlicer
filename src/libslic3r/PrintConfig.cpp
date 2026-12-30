@@ -5573,6 +5573,91 @@ void PrintConfigDef::init_fff_params()
     def->mode = comSimple;
     def->set_default_value(new ConfigOptionBool(0));
 
+    def = this->add("fuzzyficator", coBool);
+    def->label = L("Fuzzyficator (non-planar fuzzy skin)");
+    def->category = L("Others");
+    def->tooltip = L("Port of TengerTechnologies/Fuzzyficator: displaces Z randomly within fuzzyficator_z_min..z_max on top surfaces and overhang bridges, segmenting extrusion moves by fuzzyficator_resolution. Off by default.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(false));
+
+    def = this->add("fuzzyficator_resolution", coFloat);
+    def->label = L("Fuzzyficator resolution");
+    def->category = L("Others");
+    def->tooltip = L("Size of segments (mm) into which fuzzyficator divides extrusion moves.");
+    def->sidetext = L("mm");
+    def->min = 0.01f;
+    def->max = 5.f;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0.3f));
+
+    def = this->add("fuzzyficator_z_min", coFloat);
+    def->label = L("Fuzzyficator Z min");
+    def->category = L("Others");
+    def->tooltip = L("Minimum Z displacement (mm) for fuzzyficator segments.");
+    def->sidetext = L("mm");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0.f));
+
+    def = this->add("fuzzyficator_z_max", coFloat);
+    def->label = L("Fuzzyficator Z max");
+    def->category = L("Others");
+    def->tooltip = L("Maximum Z displacement (mm) for fuzzyficator segments.");
+    def->sidetext = L("mm");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0.3f));
+
+    def = this->add("fuzzyficator_connect_walls", coBool);
+    def->label = L("Fuzzyficator connect walls");
+    def->category = L("Others");
+    def->tooltip = L("Keep the first and last segments of a fuzzyficator segment at the wall height (no displacement).");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(true));
+
+    def = this->add("fuzzyficator_speed", coFloat);
+    def->label = L("Fuzzyficator speed");
+    def->category = L("Others");
+    def->tooltip = L("Print speed (mm/min) for fuzzyficator sections. 0 leaves the section speed unchanged.");
+    def->sidetext = L("mm/min");
+    def->min = 0;
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0.f));
+
+    def = this->add("fuzzyficator_compensate_extrusion", coBool);
+    def->label = L("Fuzzyficator compensate extrusion");
+    def->category = L("Others");
+    def->tooltip = L("Scale the extrusion of fuzzyficator segments by the added Z distance.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(true));
+
+    def = this->add("fuzzyficator_lower_surface", coBool);
+    def->label = L("Fuzzyficator lower surface (overhang bridges)");
+    def->category = L("Others");
+    def->tooltip = L("Apply fuzzyficator to overhang bridge layers.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(true));
+
+    def = this->add("fuzzyficator_top_surface", coBool);
+    def->label = L("Fuzzyficator top surface");
+    def->category = L("Others");
+    def->tooltip = L("Apply fuzzyficator to top surface layers.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionBool(true));
+
+    def = this->add("fuzzyficator_bridge_compensation_multiplier", coFloat);
+    def->label = L("Fuzzyficator bridge compensation multiplier");
+    def->category = L("Others");
+    def->tooltip = L("Exponent applied to the extrusion compensation factor on bridge layers.");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(3.f));
+
+    def = this->add("fuzzyficator_min_support_distance", coFloat);
+    def->label = L("Fuzzyficator min support distance");
+    def->category = L("Others");
+    def->tooltip = L("Minimum distance (mm) to keep from the support interface on bridge layers.");
+    def->sidetext = L("mm");
+    def->mode = comAdvanced;
+    def->set_default_value(new ConfigOptionFloat(0.1f));
+
     def = this->add("fuzzy_skin_mode", coEnum);
     def->label = L("Fuzzy skin generator mode");
     def->category = L("Others");
@@ -15035,7 +15120,7 @@ std::map<std::string, std::string> validate(const FullPrintConfig &cfg, bool und
 #define PRINT_CONFIG_CACHE_ELEMENT_INITIALIZATION(r, data, CLASS_NAME) Slic3r::CLASS_NAME::initialize_cache();
 #define PRINT_CONFIG_CACHE_INITIALIZE(CLASSES_SEQ)     BOOST_PP_SEQ_FOR_EACH(PRINT_CONFIG_CACHE_ELEMENT_DEFINITION, _, BOOST_PP_TUPLE_TO_SEQ(CLASSES_SEQ))     int print_config_static_initializer() {         /* For some reason it's important this function doesn't get optimized out, so this should work. */         static volatile int ret = 1;         BOOST_PP_SEQ_FOR_EACH(PRINT_CONFIG_CACHE_ELEMENT_INITIALIZATION, _, BOOST_PP_TUPLE_TO_SEQ(CLASSES_SEQ))         return ret;     }
 PRINT_CONFIG_CACHE_INITIALIZE((
-    PrintObjectConfig, PrintRegionConfig, PrintRegionBaseConfig, PrintRegionWaveConfig, MachineEnvelopeConfig, GCodeConfig, PrintConfig, FullPrintConfig,
+    PrintObjectConfig, PrintRegionConfig, PrintRegionBaseConfig, PrintRegionWaveConfig, PrintRegionFuzzyConfig, MachineEnvelopeConfig, GCodeConfig, PrintConfig, FullPrintConfig,
     SLAMaterialConfig, SLAPrintConfig, SLAPrintObjectConfig, SLAPrinterConfig, SLAFullPrintConfig))
 static int print_config_static_initialized = print_config_static_initializer();
 
@@ -15050,7 +15135,7 @@ static int print_config_static_initialized = print_config_static_initializer();
         visit_option_pairs(*dst, *this, [](const char*, ConfigOption &a, const ConfigOption &b) { a.set(&b); return true; }); \
         return true; \
     }
-BOOST_PP_SEQ_FOR_EACH(PRINT_CONFIG_APPLY_TO_DEFINITION, _, (PrintObjectConfig)(PrintRegionBaseConfig)(PrintRegionWaveConfig)(MachineEnvelopeConfig)(GCodeConfig)
+BOOST_PP_SEQ_FOR_EACH(PRINT_CONFIG_APPLY_TO_DEFINITION, _, (PrintObjectConfig)(PrintRegionBaseConfig)(PrintRegionWaveConfig)(PrintRegionFuzzyConfig)(MachineEnvelopeConfig)(GCodeConfig)
     (SLAMaterialConfig)(SLAPrintConfig)(SLAPrintObjectConfig)(SLAPrinterConfig))
 #undef PRINT_CONFIG_APPLY_TO_DEFINITION
 
