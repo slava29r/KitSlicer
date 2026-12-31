@@ -104,6 +104,8 @@ void GLGizmoFineLayers::make_fine_layer_modifier(ModelVolume &painted_modifier) 
     painted_modifier.config.set("fine_layer_height", double(m_pass_height));
     if (m_flow_ratio != 1.f)
         painted_modifier.config.set("fine_layer_flow_ratio", double(m_flow_ratio));
+    if (m_min_step != 0.f)
+        painted_modifier.config.set("fine_layer_min_step", double(m_min_step));
 }
 
 void GLGizmoFineLayers::set_target_option(const std::string &opt_key, double value)
@@ -144,6 +146,8 @@ void GLGizmoFineLayers::update_from_model_object(bool first_update)
         if (const ModelVolume *current = target(*mo); current != nullptr && is_fine_layer_modifier(*current)) {
             m_pass_height = float(current->config.opt_float("fine_layer_height"));
             m_flow_ratio  = current->config.has("fine_layer_flow_ratio") ? float(current->config.opt_float("fine_layer_flow_ratio")) : 1.f;
+            if (current->config.has("fine_layer_min_step"))
+                m_min_step = float(current->config.opt_float("fine_layer_min_step"));
         }
 }
 

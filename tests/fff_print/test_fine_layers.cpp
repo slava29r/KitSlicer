@@ -339,6 +339,54 @@ TEST_CASE("A modifier refines only the walls inside it", "[FineLayers]")
         CHECK(count_paths(paths.at_print_z, erExternalPerimeter, layer_height * share / pass_count) == 0);
 }
 
+TEST_CASE("A painted modifier with a fine layer height refines the painted walls", "[FineLayers]")
+{
+    // Like apply_suggestion: a painted modifier whose ENFORCER facets mark the walls
+    // to refine, carrying only the fine layer height, as make_fine_layer_modifier does.
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({
+        {"layer_height", std::to_string(layer_height)},
+        {"initial_layer_print_height", std::to_string(layer_height)},
+        {"wall_loops", "2"},
+        {"sparse_infill_density", "15%"},
+        {"fine_layer_height", "0"},
+    });
+    Print print;
+    Model model;
+    Test::init_print({Test::cube(20)}, print, model, config);
+    ModelObject *object = model.objects.front();
+    ModelVolume *host = object->volumes.front();
+    ModelVolume *painted_modifier = object->add_painted_modifier(*host);
+    painted_modifier->config.set("fine_layer_height", pass_height);
+    TriangleSelector selector(host->mesh());
+    const auto &its = host->mesh().its;
+    const double max_x = host->mesh().bounding_box().max.x();
+    size_t painted = 0;
+    for (size_t facet = 0; facet < its.indices.size(); ++ facet) {
+        bool on_side = true;
+        for (int corner = 0; corner < 3; ++ corner)
+            on_side = on_side && std::abs(its.vertices[its.indices[facet][corner]].x() - max_x) < 1e-3;
+        if (on_side) {
+            selector.set_facet(int(facet), EnforcerBlockerType::ENFORCER);
+            ++ painted;
+        }
+    }
+    REQUIRE(painted == 2);
+    REQUIRE(painted_modifier->painted_modifier_facets.set(selector));
+    print.apply(model, config);
+    print.process();
+
+    const Layer &layer = middle_layer(print);
+    size_t refined_regions = 0;
+    for (const LayerRegion *region : layer.regions())
+        if (! region->fine_layer_passes.empty())
+            ++ refined_regions;
+    CHECK(refined_regions >= 1);
+    const LayerPaths paths = paths_of(layer);
+    CHECK(count_paths(paths.under, erExternalPerimeter, pass_height) > 0);
+    CHECK(count_paths(paths.at_print_z, erExternalPerimeter, layer_height) > 0);
+}
+
 TEST_CASE("A scarf joint ramps the wall of the layer over a wedge of the passes under it", "[FineLayers]")
 {
     Print print;
