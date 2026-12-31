@@ -2742,6 +2742,34 @@ const double narrow_wall_width = 0.4;
 const double wide_wall_width   = 0.8;
 
 DynamicPrintConfig alternate_wall_width_config(const char *wall_generator, int wall_loops, bool alternate)
+{
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({
+        { "wall_generator",             wall_generator },
+        { "wall_loops",                 wall_loops },
+        { "alternate_wall_width",       alternate },
+        { "outer_wall_line_width",      narrow_wall_width },
+        { "inner_wall_line_width",      wide_wall_width },
+        { "initial_layer_line_width",   0 },
+        { "nozzle_diameter",            "0.4" },
+        { "layer_height",               0.2 },
+        { "initial_layer_print_height", 0.2 },
+        { "wall_sequence",              "inner wall/outer wall" },
+        { "precise_outer_wall",         0 },
+        { "detect_thin_wall",           0 },
+        { "alternate_extra_wall",       0 },
+        { "only_one_wall_top",          0 },
+        { "only_one_wall_bottom",       0 },
+        { "only_one_wall_first_layer",  0 },
+        { "elefant_foot_compensation",  0 },
+        { "top_shell_layers",           0 },
+        { "bottom_shell_layers",        0 },
+        { "sparse_infill_density",      "15%" },
+        { "enable_arc_fitting",         0 },
+    });
+    return config;
+}
+
 // A 20x20x4mm block with a 4x12mm pocket from z=1 up through the top, `wall` mm behind the +X face.
 Print &pocketed_block(Print &print, Model &model, const DynamicPrintConfig &config, double wall)
 {
@@ -2769,26 +2797,6 @@ DynamicPrintConfig pocket_config(const char *wall_generator)
     DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
     config.set_deserialize_strict({
         { "wall_generator",             wall_generator },
-        { "wall_loops",                 wall_loops },
-        { "alternate_wall_width",       alternate },
-        { "outer_wall_line_width",      narrow_wall_width },
-        { "inner_wall_line_width",      wide_wall_width },
-        { "initial_layer_line_width",   0 },
-        { "nozzle_diameter",            "0.4" },
-        { "layer_height",               0.2 },
-        { "initial_layer_print_height", 0.2 },
-        { "wall_sequence",              "inner wall/outer wall" },
-        { "precise_outer_wall",         0 },
-        { "detect_thin_wall",           0 },
-        { "alternate_extra_wall",       0 },
-        { "only_one_wall_top",          0 },
-        { "only_one_wall_bottom",       0 },
-        { "only_one_wall_first_layer",  0 },
-        { "elefant_foot_compensation",  0 },
-        { "top_shell_layers",           0 },
-        { "bottom_shell_layers",        0 },
-        { "sparse_infill_density",      "15%" },
-        { "enable_arc_fitting",         0 },
         { "wall_loops",                 2 },
         { "wall_sequence",              "inner wall/outer wall" },
         { "layer_height",               0.2 },
