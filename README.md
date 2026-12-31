@@ -20,8 +20,8 @@
 - **Fuzzyficator** — native port of [TengerTechnologies/Fuzzyficator](https://github.com/TengerTechnologies/Fuzzyficator): Z-displacement of top surfaces, overhang bridges and shells.
 - **MCP** — native HTTP endpoint (port 13619, discovery `<datadir>/mcp/server.json`), `orca-slicer --mcp-stdio`, MaxEllis Python server and okets bridge, agent skills in `skills/`.
 
-[![Download portable](https://img.shields.io/github/v/release/slava29r/OrcaSlicer?include_prereleases&label=Download%20Kit%20Slicer&style=for-the-badge)](https://github.com/slava29r/OrcaSlicer/releases/tag/v2.6.0-dev-kit-slicer)
-[![Dev branch](https://img.shields.io/badge/branch-combo%2F2.6--mm--wave-blue?style=for-the-badge)](https://github.com/slava29r/OrcaSlicer/tree/combo/2.6-mm-wave)
+[![Download portable](https://img.shields.io/github/v/release/slava29r/KitSlicer?include_prereleases&label=Download%20Kit%20Slicer&style=for-the-badge)](https://github.com/slava29r/KitSlicer/releases/tag/v2.6.0-dev-kit-slicer)
+[![Dev branch](https://img.shields.io/badge/branch-combo%2F2.6--mm--wave-blue?style=for-the-badge)](https://github.com/slava29r/KitSlicer/tree/combo/2.6-mm-wave)
 
 > **Not an official Orca Slicer release.** Experimental tower and grouping options; test on your printer before production prints. PR #15667 (tower work) was closed upstream as the scope grew too large for one PR — the work now continues here, split into many small PRs.
 
@@ -41,7 +41,7 @@ Kit Slicer borrows from many people and projects. In no order:
 
 ## Download
 
-Windows portable builds: **[Releases → v2.6.0-dev-kit-slicer](https://github.com/slava29r/OrcaSlicer/releases/tag/v2.6.0-dev-kit-slicer)**.
+Windows portable builds: **[Releases → v2.6.0-dev-kit-slicer](https://github.com/slava29r/KitSlicer/releases/tag/v2.6.0-dev-kit-slicer)**.
 
 Run **`KitSlicer_portable.bat`** so profiles stay in the `data` folder next to the executable (see release notes). Version string in the app: **2.6.0-dev** (G-code marker: `2.6.0-MMWAVE`).
 

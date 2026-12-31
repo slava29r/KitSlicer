@@ -547,6 +547,38 @@ static void write_updater_splash_logo()
     }
 }
 
+// Kit Slicer datadir migration: on first start, if the new %APPDATA%/KitSlicer
+// (or the equivalent on Linux/macOS) has no config yet and the legacy
+// %APPDATA%/OrcaSlicer folder with an OrcaSlicer.conf exists, copy the whole
+// legacy datadir over, so an existing profile and printer setup are picked up
+// instead of the setup wizard asking for a new printer. Only for the default
+// datadir, never for a portable data_dir next to the executable or --datadir.
+static void migrate_legacy_orca_datadir(const boost::filesystem::path &data_dir_path)
+{
+    namespace fs = boost::filesystem;
+    if (fs::exists(data_dir_path / "KitSlicer.conf") || fs::exists(data_dir_path / "KitSlicer.ini"))
+        return;
+    const fs::path legacy = data_dir_path.parent_path() / "OrcaSlicer";
+    if (!fs::exists(legacy) || !fs::is_directory(legacy))
+        return;
+    if (!fs::exists(legacy / "OrcaSlicer.conf") && !fs::exists(legacy / "OrcaSlicer.ini"))
+        return;
+    try {
+        fs::create_directories(data_dir_path);
+        // copy_directory_recursively(merge=false) clears the target first,
+        // which is fine: it is new/empty at this point. Then rename the
+        // config to the Kit Slicer name.
+        copy_directory_recursively(legacy, data_dir_path);
+        if (fs::exists(legacy / "OrcaSlicer.conf"))
+            fs::rename(data_dir_path / "OrcaSlicer.conf", data_dir_path / "KitSlicer.conf");
+        else if (fs::exists(legacy / "OrcaSlicer.ini"))
+            fs::rename(data_dir_path / "OrcaSlicer.ini", data_dir_path / "KitSlicer.ini");
+        BOOST_LOG_TRIVIAL(info) << "Migrated legacy OrcaSlicer datadir " << legacy << " to " << data_dir_path;
+    } catch (const std::exception &ex) {
+        BOOST_LOG_TRIVIAL(warning) << "Legacy OrcaSlicer datadir migration failed: " << ex.what();
+    }
+}
+
 #ifdef __linux__
 static void migrate_flatpak_legacy_datadir(const boost::filesystem::path &data_dir_path)
 {
@@ -2757,6 +2789,8 @@ void GUI_App::init_app_config()
         // The same lookup the start-up code performs before GUI_App exists, so both read one file.
         const boost::filesystem::path data_dir_path(default_data_dir());
         migrate_flatpak_legacy_datadir(data_dir_path);
+        if (data_dir_path.filename().string() == SLIC3R_APP_KEY)
+            migrate_legacy_orca_datadir(data_dir_path);
         set_data_dir(data_dir_path.string());
         boost::system::error_code data_dir_ec;
         boost::filesystem::create_directories(data_dir_path, data_dir_ec);
@@ -2781,6 +2815,7 @@ void GUI_App::init_app_config()
         }
         else{
             std::string data_dir = wxStandardPaths::Get().GetUserDataDir().ToUTF8().data();
+            migrate_legacy_orca_datadir(boost::filesystem::path(data_dir));
             //BBS create folder if not exists
             boost::filesystem::path data_dir_path(data_dir);
             set_data_dir(data_dir);

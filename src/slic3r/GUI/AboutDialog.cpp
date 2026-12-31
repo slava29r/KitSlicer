@@ -287,8 +287,8 @@ AboutDialog::AboutDialog()
     text_sizer_horiz->Add( 0, 0, 0, wxLEFT, FromDIP(20));
 
     std::vector<wxString> text_list;
-    text_list.push_back(_L("Open-source slicing stands on a tradition of collaboration and attribution. Slic3r, created by Alessandro Ranellucci and the RepRap community, laid the foundation. PrusaSlicer by Prusa Research built on that work, Bambu Studio forked from PrusaSlicer, and SuperSlicer extended it with community-driven enhancements. Each project carried the work of its predecessors forward, crediting those who came before."));
-    text_list.push_back(_L("OrcaSlicer began in that same spirit, drawing from PrusaSlicer, BambuStudio, SuperSlicer, and CuraSlicer. But it has since grown far beyond its origins — introducing advanced calibration tools, precise wall and seam control and hundreds of other features."));
+    text_list.push_back(_L("Kit Slicer is a fork of Orca Slicer, based on its current upstream main. It keeps everything from the original — calibration tools, wall and seam control, Klipper/PrusaLink, belt & IDEX modes, MCP — and gathers the most interesting ideas from the community into one simple, light and easy-to-start slicer."));
+    text_list.push_back(_L("Open-source slicing stands on a tradition of collaboration and attribution. Slic3r, created by Alessandro Ranellucci and the RepRap community, laid the foundation. PrusaSlicer by Prusa Research built on that work, Bambu Studio forked from PrusaSlicer, SuperSlicer extended it with community-driven enhancements, and OrcaSlicer carried the work forward with its own calibration tools and hundreds of features. Kit Slicer thanks them all."));
     text_list.push_back(_L("Kit Slicer picks up from Orca Slicer, keeping everything from the original and gathering the most interesting ideas from the community — mm-wave prime towers, Wave Overhangs, fine layers, Fuzzyficator and MCP — into one simple, light and easy-to-start slicer, periodically rebased on upstream Orca Slicer."));
     text_list.push_back(_L("Thanks to everyone whose work Kit Slicer borrows from: the Orca Slicer team and community, Dennis Klappe (Wave Overhangs), I-changed-a-thing (fine layers), TengerTechnologies (Fuzzyficator), MaxEllis and okets (MCP), and the PrusaSlicer, Bambu Studio, SuperSlicer and CuraSlicer authors who carried the work forward."));
 
@@ -352,7 +352,7 @@ AboutDialog::AboutDialog()
               (boost::format(
               "<html>"
               "<body bgcolor= \"" + bgr_clr_str + "\" >"
-              "<p style=\"text-align:left\"><a style=\"color:#00ACB2\" href=\"https://github.com/slava29r/OrcaSlicer\">https://github.com/slava29r/OrcaSlicer</ a></p>"
+              "<p style=\"text-align:left\"><a style=\"color:#00ACB2\" href=\"https://github.com/slava29r/KitSlicer\">https://github.com/slava29r/KitSlicer</ a></p>"
               "</body>"
               "</html>")
             ).str());
