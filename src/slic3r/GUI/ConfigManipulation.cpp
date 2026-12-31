@@ -1433,6 +1433,14 @@ void ConfigManipulation::toggle_print_fff_options(DynamicPrintConfig *config, in
     toggle_line("fuzzy_skin_ripple_offset", is_ripple && has_fuzzy_skin, -1, ripple_noise_reason);
     toggle_line("fuzzy_skin_layers_between_ripple_offset", is_ripple && has_fuzzy_skin, -1, ripple_noise_reason);
 
+    // Fuzzyficator details only matter when it is switched on (top surfaces / overhang bridges).
+    const bool has_fuzzyficator = config->opt_bool("fuzzyficator");
+    for (auto el : {"fuzzyficator_resolution", "fuzzyficator_z_min", "fuzzyficator_z_max", "fuzzyficator_connect_walls",
+                    "fuzzyficator_speed", "fuzzyficator_compensate_extrusion", "fuzzyficator_lower_surface",
+                    "fuzzyficator_top_surface", "fuzzyficator_bridge_compensation_multiplier",
+                    "fuzzyficator_min_support_distance"})
+        toggle_line(el, has_fuzzyficator, -1, _L("Enable Fuzzyficator to use this setting."));
+
     bool have_arachne = config->opt_enum<PerimeterGeneratorType>("wall_generator") == PerimeterGeneratorType::Arachne;
     for (auto el : {"wall_transition_length", "wall_transition_filter_deviation", "wall_transition_angle", "min_feature_size", "min_length_factor",
         "min_bead_width", "wall_distribution_count", "initial_layer_min_bead_width", "wall_maximum_resolution", "wall_maximum_deviation"})
