@@ -6185,8 +6185,6 @@ std::map<int, std::set<NozzleVolumeType>> filament_unprintable_flow(const Config
     const ConfigOptionStrings *filament_variant_opt = full_config.option<ConfigOptionStrings>("filament_extruder_variant");
     if (filament_variant_opt == nullptr)
         return ret;
-    std::vector<std::string> filament_variant_list = filament_variant_opt->values;
-    const ConfigOptionStrings *filament_variant_opt = m_ori_full_print_config.option<ConfigOptionStrings>("filament_extruder_variant");
     std::vector<std::string> filament_variant_list = filament_variant_opt ? filament_variant_opt->values : std::vector<std::string>{};
     std::vector<int> filament_self_index;
     if (!full_config.has("filament_self_index"))
@@ -6213,10 +6211,10 @@ std::map<int, std::set<NozzleVolumeType>> filament_unprintable_flow(const Config
             if (volumes.find(exd_volume) == volumes.end() && exd_volume != nvtHybrid) ret[fil_idx].insert(exd_volume);
         }
     }
-    const auto *hotend_as_extruder = m_ori_full_print_config.option<ConfigOptionBool>("handle_hotend_as_extruder");
+    const auto *hotend_as_extruder = full_config.option<ConfigOptionBool>("handle_hotend_as_extruder");
     if (!hotend_as_extruder || !hotend_as_extruder->value)
         return ret;
-    const auto *diameters = m_ori_full_print_config.option<ConfigOptionFloats>("filament_diameter");
+    const auto *diameters = full_config.option<ConfigOptionFloats>("filament_diameter");
     for (unsigned int filament : used_filaments) {
         const bool uses_285 = diameters && !diameters->values.empty() && diameters->get_at(filament) > 2.0;
         if (uses_285) {

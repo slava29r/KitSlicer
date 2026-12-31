@@ -3618,6 +3618,8 @@ TEST_CASE("Filament order follows the flush volumes when the firmware purges", "
     const double diameter      = config.opt_float("filament_diameter", 0);
     const double filament_area = 0.25 * PI * diameter * diameter;
     CHECK_THAT(flush_length, Catch::Matchers::WithinAbs(changes * cycle_flush / filament_area, 1e-3 * changes));
+}
+
 TEST_CASE("H3C keeps filament diameters on their dedicated nozzle paths", "[H3C][MultiFilament]")
 {
     const bool h3c = GENERATE(false, true);
