@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "orca-slicer": {
+      "command": "python3",
+      "args": ["./scripts/orcamcp-bridge.py"]
+    }
+  }
+}
