@@ -421,7 +421,6 @@ void FillConcentric::_fill_surface_single(const FillParams& params,
     if (min_spacing <= 0)
         return;
 
-<<<<<<< HEAD
     // Orca: the loops of a bridge are fitted at any density, as gaps between them would be holes in it.
     const bool bridge = is_bridge(params.extrusion_role);
     if (bridge || (params.density > 0.9999f && !params.dont_adjust)) {

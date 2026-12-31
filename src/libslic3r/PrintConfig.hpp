@@ -1148,6 +1148,7 @@ public:
 
     size_t              get_parameter_size(const std::string& param_name, size_t extruder_nums);
     void                set_num_extruders(unsigned int num_extruders);
+    void                set_num_filaments(unsigned int num_filaments);
 
     //BBS
     // Validate the PrintConfig. Returns an empty string on success, otherwise an error message is returned.

@@ -1547,6 +1547,7 @@ static void make_perimeter_and_infill(ExtrusionEntitiesPtr& dst, const ExPolygon
     }
 }
 
+
 void TreeSupport::split_tool_layers()
 {
     if (!m_slicing_params.use_extruder_layer_heights)
@@ -1575,7 +1576,6 @@ void TreeSupport::split_tool_layers()
             double z = layer.bottom_z();
             for (double height : steps) {
                 z += height;
-                // Quantize only the map key, so coincident base/interface tops share one layer.
                 const double print_z = std::round(z * 1e6) / 1e6;
                 Slab slab{*group.area, group};
                 slab.group.extrusion_height = height;
@@ -2095,7 +2095,6 @@ void TreeSupport::generate()
 
     profiler.stage_start(STAGE_GENERATE_TOOLPATHS);
     m_object->print()->set_status(70, _u8L("Generating support"));
-    split_tool_layers();
     generate_toolpaths();
     profiler.stage_finish(STAGE_GENERATE_TOOLPATHS);
 
@@ -2443,20 +2442,6 @@ void TreeSupport::draw_circles()
                         break;
 
                     const SupportNode& node = *p_node;
-                    int roof_layers_below = node.support_roof_layers_below;
-                    if (m_slicing_params.use_extruder_layer_heights) {
-                        // Other contact surfaces may subdivide this branch's Z schedule.
-                        // Keep the requested physical interface depth rather than counting
-                        // those incidental geometry layers as full interface layers.
-                        const double distance = std::max(0., node.dist_mm_to_top - top_z_distance);
-                        const double interface_step = m_support_params.support_material_interface_flow.height();
-                        const double base_step = m_support_params.support_material_flow.height();
-                        const double interface_depth = (top_interface_layers - top_base_interface_layers) * interface_step;
-                        const double total_depth = interface_depth + top_base_interface_layers * base_step;
-                        roof_layers_below = distance < interface_depth - EPSILON ?
-                            top_base_interface_layers + int(std::ceil((interface_depth - distance - EPSILON) / interface_step)) :
-                            distance < total_depth - EPSILON ? int(std::ceil((total_depth - distance - EPSILON) / base_step)) : 0;
-                    }
                     ExPolygons area;
                     bool merge_overhang = false;
                     // Generate directly from overhang polygon if one of the following is true:
@@ -2508,15 +2493,6 @@ void TreeSupport::draw_circles()
                         // merge overhang to get a smoother interface surface
                         // Do not merge when buildplate_only is on, because some underneath nodes may have been deleted.
                         merge_overhang = top_interface_layers > 0 && node.support_roof_layers_below > 0 && !on_buildplate_only && !node.is_sharp_tail;
-                        if (top_interface_layers > 0 && roof_layers_below > 0 && !on_buildplate_only && !node.is_sharp_tail) {
-                            ExPolygons overhang_expanded;
-                            if (node.overhang.contour.size() > 100 || node.overhang.holes.size()>1)
-                                overhang_expanded.emplace_back(node.overhang);
-                            else {
-                                overhang_expanded = offset_ex({ node.overhang }, scale_(m_ts_data->m_xy_distance));
-                            }
-                            append(area, overhang_expanded);
-                        }
                     }
 
                     // Use the Pythagorean theorem to compare movement magnitude (dx² + dy²) without a square root.
@@ -2530,18 +2506,15 @@ void TreeSupport::draw_circles()
                     if (obj_layer_nr>0 && node.distance_to_top < 0)
                         dst = &roof_gap_areas;
                     else if (obj_layer_nr > 0 && node.support_roof_layers_below == 1 &&
-                        append(roof_gap_areas, area);
-                    else if (obj_layer_nr > 0 && roof_layers_below == 1 &&
                              node.is_sharp_tail == false)
                     {
                         dst = &roof_1st_layer;
                         max_layers_above_roof1 = std::max(max_layers_above_roof1, node.dist_mm_to_top);
                     }
-                    else if (obj_layer_nr > 0 && roof_layers_below > 1 &&
+                    else if (obj_layer_nr > 0 && node.support_roof_layers_below > 1 &&
                              node.is_sharp_tail == false)
                     {
                         dst = node.support_roof_layers_below <= top_base_interface_layers ? &roof_base_areas : &roof_areas;
-                        append(roof_layers_below <= top_base_interface_layers ? roof_base_areas : roof_areas, area);
                         max_layers_above_roof = std::max(max_layers_above_roof, node.dist_mm_to_top);
                     }
                     else
@@ -2689,28 +2662,6 @@ void TreeSupport::draw_circles()
                                     if (m_ts_data->layer_heights[first_interface_layer - 1].print_z <= band_iface_start + EPSILON)
                                         break;
                                     --first_interface_layer;
-                            // Overlaps interface band
-                            if (bottom_interface_layers > 0 &&
-                                layer_bottom_z >= band_iface_start - EPSILON &&
-                                layer_bottom_z < band_iface_start + interface_height - EPSILON) {
-                                if (!interface_id_set) {
-                                    size_t first_interface_layer = layer_nr;
-                                    while (first_interface_layer > 0) {
-                                        if (m_ts_data->layer_heights[first_interface_layer - 1].print_z <= band_iface_start + EPSILON)
-                                            break;
-                                        --first_interface_layer;
-                                    }
-                                    // ORCA: Use support-layer index for base-interface selection (robust with independent heights).
-                                    if (m_support_params.num_bottom_base_interface_layers > 0) {
-                                        const int bottom_interface_idx =
-                                            std::max(0, int(layer_nr) - int(first_interface_layer));
-                                        const int bottom_base_start_idx =
-                                            std::max(0, int(bottom_interface_layers) - int(m_support_params.num_bottom_base_interface_layers));
-                                        floor_interface_as_base = m_slicing_params.use_extruder_layer_heights ?
-                                            layer_bottom_z >= band_iface_start + bottom_base_start_idx * m_support_params.support_material_interface_flow.height() - EPSILON :
-                                            bottom_interface_idx >= bottom_base_start_idx;
-                                    }
-                                    interface_id_set = true;
                                 }
                                 // ORCA: Use support-layer index for base-interface selection (robust with independent heights).
                                 if (m_support_params.num_bottom_base_interface_layers > 0) {
@@ -2718,7 +2669,9 @@ void TreeSupport::draw_circles()
                                         std::max(0, int(layer_nr) - int(first_interface_layer));
                                     const int bottom_base_start_idx =
                                         std::max(0, int(bottom_interface_layers) - int(m_support_params.num_bottom_base_interface_layers));
-                                    floor_interface_as_base = bottom_interface_idx >= bottom_base_start_idx;
+                                    floor_interface_as_base = m_slicing_params.use_extruder_layer_heights ?
+                                        layer_bottom_z >= band_iface_start + bottom_base_start_idx * m_support_params.support_material_interface_flow.height() - EPSILON :
+                                        bottom_interface_idx >= bottom_base_start_idx;
                                 }
                                 interface_id_set = true;
                             }

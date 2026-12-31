@@ -13494,6 +13494,29 @@ static void extend_extruder_variant(DynamicPrintConfig& config, const unsigned i
             opt->resize(config.get_parameter_size(key, num_extruders), defaults.option(key));
 }
 
+void DynamicPrintConfig::set_num_filaments(unsigned int num_filaments)
+{
+    const auto &defaults = FullPrintConfig::defaults();
+    static const std::vector<std::string> filament_keys = {
+        "deretraction_speed", "filament_colour", "filament_diameter", "filament_retract_length_nc",
+        "long_retractions_when_cut", "max_layer_height", "min_layer_height", "retract_after_wipe",
+        "retract_before_wipe", "retract_length_toolchange", "retract_lift_above", "retract_lift_below",
+        "retract_lift_enforce", "retract_restart_extra", "retract_restart_extra_toolchange",
+        "retract_when_changing_layer", "retraction_distances_when_cut", "retraction_length",
+        "retraction_minimum_travel", "retraction_speed", "volumetric_speed_coefficients",
+        "wipe", "wipe_distance", "z_hop", "z_hop_types",
+    };
+    for (const std::string &key : filament_keys) {
+        if (filament_options_with_variant.count(key) != 0)
+            continue;
+        auto *opt = this->option(key, false);
+        assert(opt != nullptr);
+        assert(opt->is_vector());
+        if (opt != nullptr && opt->is_vector())
+            static_cast<ConfigOptionVectorBase*>(opt)->resize(num_filaments, defaults.option(key));
+    }
+}
+
 void DynamicPrintConfig::set_num_extruders(unsigned int num_extruders)
 {
     extend_extruder_variant(*this, num_extruders);

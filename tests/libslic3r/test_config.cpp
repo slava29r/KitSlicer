@@ -2479,6 +2479,8 @@ TEST_CASE("The filament first layer Z offset is preserved in the assembled confi
     const auto *delta = config.option<ConfigOptionFloats>("filament_first_layer_z_offset");
     REQUIRE(delta != nullptr);
     CHECK_THAT(delta->get_at(0), Catch::Matchers::WithinAbs(-0.17, 1e-9));
+}
+
 TEST_CASE("Nozzle permutations carry distinct process heights through sync and manual edits", "[ExtruderLayerHeight][Config]")
 {
     const bool manual = GENERATE(false, true);

@@ -179,6 +179,8 @@ float support_top_z_for_nozzle(double nozzle_diameter)
         if (std::abs(entry.first - nozzle_diameter) < std::abs(best->first - nozzle_diameter))
             best = &entry;
     return best->second;
+}
+
 AdaptiveLayerHeightRange extruder_layer_height_range(const PrintConfig &config, unsigned int filament)
 {
     const size_t extruder = layer_height_extruder(config, filament);
@@ -389,7 +391,6 @@ std::vector<AdaptiveLayerBand> build_adaptive_layer_bands(
     // The first band starts at the object base. It is still extruded on its top layer, with a height equal
     // to the complete span, so its lower face stays on the bed or on the object's raft/support substrate.
     // Callers propagate that object-base contact separately from the physical group-top layer id.
-    const size_t first_layer_idx = 0;
     const size_t first_layer_idx = 1;
     if (!layer_heights.empty())
         bands.push_back({0, 0, layer_heights.front()});
@@ -434,7 +435,6 @@ std::vector<AdaptiveLayerBand> build_adaptive_layer_bands(
     // A cover may need single-layer groups to bridge a stretch the window cannot span, but such a group is
     // what not merging looks like, so it is not reported as a band.
     bands.erase(std::remove_if(bands.begin(), bands.end(),
-                               [](const AdaptiveLayerBand &band) { return band.top_idx <= band.bottom_idx; }),
                                [](const AdaptiveLayerBand &band) { return band.top_idx < band.bottom_idx; }),
                 bands.end());
     return bands;

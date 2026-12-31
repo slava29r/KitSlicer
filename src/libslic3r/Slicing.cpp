@@ -94,7 +94,7 @@ SlicingParameters SlicingParameters::create_from_config(
     const Vec3d                     &object_shrinkage_compensation,
     int                              layer_grid_subdivision,
     int                              layer_grid_multiplier,
-    const std::vector<unsigned int> *print_filaments = nullptr)
+    const std::vector<unsigned int> *print_filaments)
 {
     SlicingParameters params;
     params.layer_grid_subdivision = std::max(1, layer_grid_subdivision);
