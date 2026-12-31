@@ -59,6 +59,10 @@ public:
 	// Depth of a tower whose layers make the given tool changes.
 	static float estimate_tower_depth(const std::vector<ToolChangePlan>& tool_changes, float width, float layer_height, float nozzle_diameter, float extra_flow, float extra_spacing);
 
+    // Width and depth of the combined body, or zeroes when the tools share a layer schedule.
+    static std::pair<float, float> estimate_tool_regions(const PrintConfig &config, const std::vector<unsigned int> &filaments,
+                                                         double process_height, double object_height);
+
     
     // Construct ToolChangeResult from current state of WipeTower2 and WipeTowerWriter2.
     // WipeTowerWriter2 is moved from !
@@ -274,6 +278,7 @@ private:
 
     static constexpr float Width_To_Nozzle_Ratio = 1.25f; // desired line width (oval) in multiples of nozzle diameter - may not be actually neccessary to adjust
     const float WT_EPSILON            = 1e-3f;
+    static constexpr float WT_EPSILON            = 1e-3f;
     float filament_area() const {
         return m_filpar[0].filament_area; // all extruders are assumed to have the same filament diameter at this point
     }
