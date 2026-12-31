@@ -699,7 +699,7 @@ void DevNozzleSystemParser::ParseV2_0(const json& device_json, DevNozzleSystem* 
             {
                 nozzle_obj.m_addr_id = njon["addr_id"].get<int>();
             }
-
+            }
             if (DevUtil::get_hex_bits(njon["id"].get<int>(), 1) == 1)
             {
                 system->m_nozzle_rack->AddRackNozzle(nozzle_obj);

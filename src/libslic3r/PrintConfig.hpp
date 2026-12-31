@@ -840,6 +840,7 @@ extern std::vector<int> get_default_nozzle_volume_types_per_extruder(const Confi
 
 // Multi nozzle diameter mode (project option multi_nozzle_diameter_mode). Ported from BambuStudio.
 extern bool multi_nozzle_diameter_mode_enabled(const ConfigOptionResolver &config);
+extern bool has_multiple_configured_nozzle_diameters(const ConfigBase &config);
 // A mixed filament slot prints with the nozzle its components share: copy that size into its filament_diameter_map
 // entry, or clear the entry when the components differ or are not sized. Ported from BambuStudio.
 extern void sync_mixed_filament_nozzle_diameters(DynamicPrintConfig &config);

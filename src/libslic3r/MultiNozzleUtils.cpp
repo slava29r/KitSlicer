@@ -59,15 +59,6 @@ std::vector<int> nozzle_addr_ids(const MachineTopology &topology, const std::vec
     return addr_ids;
 }
 
-std::vector<int> rack_hotend_capacities(const MachineTopology &topology, const std::vector<NozzleInfo> &nozzle_list)
-{
-    const std::vector<int> addr_ids = nozzle_addr_ids(topology, nozzle_list);
-    std::vector<int>       capacities(nozzle_list.size(), 0);
-    for (size_t i = 0; i < nozzle_list.size(); ++i)
-        if (nozzle_list[i].installed)
-            capacities[i] = std::max(1, topology.lanes_feeding(nozzle_list[i].extruder_id, addr_ids[i] >= 0 ? addr_ids[i] : int(i)));
-    return capacities;
-}
 
 std::vector<FilamentGroupUtils::NozzleLoadedFilamentInfo> rack_loaded_filaments_by_group(
     const MachineTopology &topology, const std::vector<NozzleInfo> &nozzle_list,
@@ -378,21 +369,12 @@ std::vector<NozzleInfo> build_nozzle_list_from_extruder_nozzles(const PrintConfi
     return ret;
 }
 
-std::vector<std::string> nozzle_diameter_keys_for_filaments(const std::vector<std::string> &filament_diameter_map)
+std::vector<double> missing_rack_nozzle_diameters(const MachineTopology &topology, const PrintConfig &print_config, const std::vector<unsigned int> &filament_ids)
 {
-    std::vector<std::string> keys = filament_diameter_map;
-    for (std::string &key : keys) {
-        if (key.empty() || key.find(';') != std::string::npos)
-            continue;
-        const double diameter = string_to_double_decimal_point(key);
-        if (diameter > 0.)
-            key = format_diameter_to_str(diameter);
-    }
-    return keys;
+    return missing_rack_nozzle_diameters(print_config, filament_ids);
 }
 
 std::vector<double> missing_rack_nozzle_diameters(const PrintConfig &print_config, const std::vector<unsigned int> &filament_ids)
-std::vector<double> missing_rack_nozzle_diameters(const MachineTopology &topology, const PrintConfig &print_config, const std::vector<unsigned int> &filament_ids)
 {
     std::vector<double> missing;
     const std::vector<NozzleInfo> rack = build_nozzle_list_from_extruder_nozzles(print_config);
