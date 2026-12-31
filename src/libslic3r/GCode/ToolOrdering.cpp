@@ -509,6 +509,11 @@ bool ToolOrdering::insert_independent_tower_group_extruders()
                 lt.extruders.emplace_back(last_member[gi]);
                 changed = true;
             }
+        }
+    }
+    return changed;
+}
+
 // A column that starts high on the model still needs a foundation at bed level.
 // Schedule the owning nozzle while the surrounding print is at that height.
 static bool schedule_column_foundations(const Print &print, std::vector<LayerTools> &layers)
