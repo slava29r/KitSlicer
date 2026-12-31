@@ -8296,7 +8296,9 @@ LayerResult GCode::process_layer(
 
                         // Ironing goes last. A dedicated ironing group already emitted it above via its role.
                         if (instance_to_print.object_by_extruder.prints_ironing) {
-                            gcode += this->extrude_support(*instance_to_print.object_by_extruder.support, erIroning);
+                            // Mixed/interface groups print ironing below, with the zero-flow retract around it.
+                            if (support_extrusion_role != erMixed && support_extrusion_role != erSupportMaterialInterface)
+                                gcode += this->extrude_support(*instance_to_print.object_by_extruder.support, erIroning);
                         // Make sure ironing is the last
                         if (support_extrusion_role == erMixed || support_extrusion_role == erSupportMaterialInterface) {
                             const ExtrusionEntityCollection &support_fills   = *instance_to_print.object_by_extruder.support;
@@ -9889,9 +9891,6 @@ std::string GCode::extrude_infill(const Print &print, const std::vector<ObjectBy
                 chain_and_reorder_extrusion_entities(extrusions, m_last_pos.to_point(), reversed);
                 // The reversed copies are in chain order.
                 auto next_reversed = reversed.begin();
-                if (ironing && region_config.ironing_flow == 0)
-                    gcode += this->writer().emit_retract(-region_config.ironing_retract, " ; ironing retract");
-                chain_and_reorder_extrusion_entities(extrusions, m_last_pos.to_point());
                 const bool zero_flow_ironing = ironing && region_config.ironing_flow == 0 && region_config.ironing_retract > 0;
                 if (zero_flow_ironing) {
                     gcode += this->writer().ironing_e_move(-region_config.ironing_retract, "ironing retract");

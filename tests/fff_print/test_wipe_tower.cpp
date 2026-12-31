@@ -1009,6 +1009,41 @@ static void slice_prime_tower(const DynamicPrintConfig &config, Print &print, Mo
 }
 
 TEST_CASE("The multimaterial prime tower gives each filament its own part of the footprint", "[WipeTower]")
+{
+    Print print;
+    Model model;
+    slice_prime_tower(multimaterial_tower_config(true), print, model);
+    const WipeTowerData &data = print.wipe_tower_data();
+    REQUIRE(data.width > 0.f);
+    REQUIRE(data.depth > 0.f);
+
+    std::set<unsigned int> shell_filaments;
+    size_t                 split_layers = 0;
+
+    for (const std::vector<WipeTower::ToolChangeResult> &layer : data.tool_changes) {
+        if (tower_layer_is_sparse(layer))
+            continue; // no tool change, so only one filament is available to print the layer
+        const std::map<unsigned int, ToolBand> bands = tower_layer_bands(layer, data.width, data.depth);
+        REQUIRE(bands.size() == 2);
+
+        const ToolBand &first  = bands.begin()->second;
+        const ToolBand &second = std::next(bands.begin())->second;
+        // Whichever filament stays closer to the edge is the shell one.
+        const bool first_is_shell = first.farthest < second.farthest;
+        const ToolBand &shell = first_is_shell ? first : second;
+        const ToolBand &core  = first_is_shell ? second : first;
+        CHECK(shell.farthest < core.nearest);
+
+        shell_filaments.insert((first_is_shell ? bands.begin() : std::next(bands.begin()))->first);
+        ++split_layers;
+    }
+
+    REQUIRE(split_layers > 0);
+    // The shell has to stay with one filament all the way up, or the regions would swap and the
+    // materials would end up stacked on each other after all.
+    CHECK(shell_filaments.size() == 1);
+}
+
 // The depth the tower of a print whose three filaments print on every layer is estimated at, and the depth
 // it is printed with.
 static std::pair<float, float> three_filament_tower_depths(const DynamicPrintConfig &config)

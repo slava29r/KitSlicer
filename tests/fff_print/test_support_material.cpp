@@ -1259,6 +1259,9 @@ TEST_CASE("Support seeds stay inside their blocks and respect trimming", "[Suppo
             }
         seed_fill_block(grid, Vec2i32(w, n + 2), mask, Vec2i32(3, 1), n);
         REQUIRE(grid == expected);
+    }
+}
+
 // Lines of the first ironing block: everything between ";TYPE:Ironing" and the next ";TYPE:"
 // (or ";LAYER_CHANGE"), plus the `before` lines preceding the tag.
 static std::pair<std::vector<std::string>, std::vector<std::string>> ironing_block(const std::string &gcode, size_t before = 20)

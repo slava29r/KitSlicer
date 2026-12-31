@@ -931,6 +931,8 @@ TEST_CASE("M400 without a delay waits for the queue to drain", "[GCodeTiming][Kl
 {
     REQUIRE_THAT(klipper_time("G90\nG1 X40 F30000\nM400\nG1 X80\n"),
                  WithinRel(2.0 * rest_to_rest_time(40.0, 500.0, klipper_accel, klipper_pseudo_accel), 1e-6));
+}
+
 TEST_CASE("Zero-flow ironing strokes classify as ironing extrusions, travels and unretracts stay themselves", "[GCodeProcessor]")
 {
     // Zero-flow ironing strokes carry an explicit E word with zero displacement;

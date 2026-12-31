@@ -1567,8 +1567,9 @@ std::string GCodeWriter::ironing_e_move(double dE, const std::string &comment)
     // The retract state (Extruder::m_retracted) is intentionally left alone: marking the
     // extruder as retracted would make the arrival unretract of the very next travel
     // restore the filament before ironing even starts.
-    GCodeG1Formatter w;
-    w.emit_e(this->config.use_relative_e_distances ? dE : filament()->E() + dE);
+    const bool high_precision = this->high_precision();
+    GCodeG1Formatter w(high_precision);
+    w.emit_e(this->config.use_relative_e_distances ? dE : filament()->E_to_emit(high_precision, dE));
     w.emit_f((dE < 0. ? filament()->retract_speed() : filament()->deretract_speed()) * 60.);
     w.emit_comment(GCodeWriter::full_gcode_comment, comment);
     std::string gcode = w.string();

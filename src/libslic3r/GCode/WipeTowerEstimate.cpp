@@ -200,6 +200,13 @@ WipeTowerFootprint estimate_wipe_tower_footprint(const ConfigBase &config, WipeT
         }
         std::stable_sort(rammings.begin(), rammings.end(), [](const WipeTower2::Ramming &a, const WipeTower2::Ramming &b) { return a.volume > b.volume; });
     }
+    // Orca: the multimaterial tower gives each of its two filaments a region of its own and
+    // prints both regions on every layer, so the footprint has to hold both filaments' purge at
+    // once rather than the single purge a layer performs (see WipeTower2::mm_plan_tower()).
+    if (!type1 && filaments_cnt == 2 && opt_bool("prime_tower_multimaterial"))
+        for (float &wipe_volume : wipe_volumes)
+            wipe_volume *= 2.f;
+
     std::vector<WipeTower2::ToolChangePlan> tool_changes;
     for (size_t i = 0; i < rammings.size() && i < purge_count; ++i)
         tool_changes.push_back({rammings[i], std::max(wipe_volumes[i], float(minimal_purge))});
@@ -208,12 +215,6 @@ WipeTowerFootprint estimate_wipe_tower_footprint(const ConfigBase &config, WipeT
     auto        type2_depth = [&](double tower_width) {
         return WipeTower2::estimate_tower_depth(tool_changes, float(tower_width), float(layer_height), float(nozzle_diameter), extra_flow, float(extra_spacing));
     };
-
-    // Orca: the multimaterial tower gives each of its two filaments a region of its own and
-    // prints both regions on every layer, so the footprint has to hold both filaments' purge at
-    // once rather than the single purge a layer performs (see WipeTower2::mm_plan_tower()).
-    if (!type1 && !rib_wall && filaments_cnt == 2 && opt_bool("prime_tower_multimaterial"))
-        volume *= 2.;
 
     // The Type1 planner wipes each filament's own prime volume after changing to it, in a block
     // per adhesiveness category. On a two-nozzle printer the leaving filament is also rammed at

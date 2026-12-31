@@ -2242,7 +2242,7 @@ bool PrintObject::invalidate_state_by_config_options(
             || opt_key == "range_spiral_mode_smooth"
             || opt_key == "range_spiral_max_xy_smoothing"
             || opt_key == "range_spiral_starting_flow_ratio"
-            || opt_key == "range_spiral_finishing_flow_ratio") {
+            || opt_key == "range_spiral_finishing_flow_ratio"
             || opt_key == "ironing_retract"
             || opt_key == "ironing_unretract_extra"
             || opt_key == "support_ironing_retract"
