@@ -14,7 +14,7 @@
 **Kit Slicer** gathers the most interesting ideas from the community into one simple, understandable, light and easy-to-start slicer. It keeps everything from **Orca Slicer** — the original, current upstream `main` — and is periodically rebased on it, so fixes and profiles keep flowing in.
 
 - **Multimaterial / independent prime towers** — each filament prints on its own material in the column (e.g. PLA core / PETG skin), so unlike plastics are not stacked in alternating layers. Independent Type 2 towers per filament group, positioned independently, with toolchange before travel to the next tower.
-- **Purge into brim** — reorganizes the first tower layer so purge and brim work together.
+- **Monolithic base** (formerly *Purge into brim*) — builds the first tower layer as one monolithic base: purge bands split the brim per filament, printed outside-in, on a solid tower base.
 - **Wave Overhangs** — ported from [dennisklappe/OrcaSlicer-WaveOverhangs](https://github.com/dennisklappe/OrcaSlicer-WaveOverhangs).
 - **Fine layers** — thinner outer-wall passes inside a layer (from [I-changed-a-thing/OrcaSlicer](https://github.com/I-changed-a-thing/OrcaSlicer), branch `fine-layers-preview`).
 - **Fuzzyficator** — native port of [TengerTechnologies/Fuzzyficator](https://github.com/TengerTechnologies/Fuzzyficator): Z-displacement of top surfaces, overhang bridges and shells.

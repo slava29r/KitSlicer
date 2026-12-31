@@ -135,10 +135,10 @@ See `.claude/skills/orca-translations/references/source-audit.md` for the full c
 1. **Мультиматериальная prime tower** — стандартная черновая башня разваливается при печати
    PETG+PLA (материалы слабо сцепляются). Переработанная башня решила это.
 2. **Wave Overhangs** — портирована с очень старой сборки на актуальную.
-3. **Purge into brim** (последнее изменение, окт 2026) — три старые настройки брима башни
+3. **Monolithic base** (бывшая *Purge into brim*, переименована 31.12.2026) — три старые настройки брима башни
    заменены одной галочкой рядом с шириной брима башни:
    - ключевые файлы: `src/libslic3r/GCode/WipeTower2.cpp/.hpp`;
-   - член `m_purge_into_brim`; `extrude_purge_brim_for_tool(...)` возвращает `bool`;
+   - член `m_monolithic_base`; `extrude_purge_brim_for_tool(...)` возвращает `bool`; конфиг `prime_tower_monolithic_base` (алиас старого `prime_tower_purge_into_brim`);
    - на первом слое продуваемые филаменты делят брим на концентрические кольца снаружи внутрь;
      если доли брима меньше объёма продувки — брим расширяется наружу;
    - старые опции `prime_tower_brim_monolithic` / `m_brim_monolithic` / `m_brim_outside_in` удалены.
@@ -168,7 +168,7 @@ See `.claude/skills/orca-translations/references/source-audit.md` for the full c
 
 ## Принятые решения / ограничения
 
-- Брим модели (не башни) не менялся при введении Purge into brim.
+- Брим модели (не башни) не менялся при введении Monolithic base (бывш. Purge into brim).
 - Любая новая фича должна быть за опцией и не влиять на поведение по умолчанию (требование
   ревью апстрима, см. выше).
 - Перед публикацией релиза — синк с апстримом SoftFever, чтобы Wave Overhangs не отставал

@@ -1160,14 +1160,16 @@ TEST_CASE("The prime tower keeps its brim when sparse layers are skipped", "[Wip
     }
 }
 
-TEST_CASE("The multimaterial prime tower prints its brim in the wall filament with purge into brim", "[WipeTower]")
+TEST_CASE("The multimaterial prime tower prints its brim in the wall filament with monolithic base (old purge_into_brim key as alias)", "[WipeTower]")
 {
-    // With purge into brim the brim bands used to be split between the two
+    // With monolithic base the brim bands used to be split between the two
     // filaments, so the brim could be one material and the walls (the shell)
     // another, and the tower would detach from the brim. The whole brim now
     // belongs to the shell filament, like the walls it grows out of.
     DynamicPrintConfig config = multimaterial_tower_config(true);
+    // Old key as alias for prime_tower_monolithic_base.
     config.set_deserialize_strict({ { "prime_tower_purge_into_brim", "1" } });
+    REQUIRE(config.opt_bool("prime_tower_monolithic_base") == true);
 
     Print print;
     Model model;
@@ -1194,21 +1196,21 @@ TEST_CASE("The multimaterial prime tower prints its brim in the wall filament wi
             CHECK(second.farthest < first.nearest);
     }
     const std::string gcode_str = gcode(print);
-    CHECK_THAT(gcode_str, Catch::Matchers::ContainsSubstring("PURGE_INTO_BRIM_START"));
+    CHECK_THAT(gcode_str, Catch::Matchers::ContainsSubstring("MONOLITHIC_BASE_START"));
 }
 
-TEST_CASE("The multimaterial prime tower with purge into brim keeps its brim on the bed when sparse layers are not skipped", "[WipeTower]")
+TEST_CASE("The multimaterial prime tower with monolithic base keeps its brim on the bed when sparse layers are not skipped", "[WipeTower]")
 {
     // First layers use only one filament, so the tower plan starts with sparse
     // layers (no toolchange). They are the solid base: the first layer carries
     // the brim and the walls, the following sparse layers are solid tower
     // layers, and the first colour-change layer prints shell and core on top
-    // of that base. Purge into brim must not move the brim to the first
+    // of that base. Monolithic base must not move the brim to the first
     // change layer - that layer is one layer up, in air at the brim's XY.
     DynamicPrintConfig config = multimaterial_tower_config(true);
     config.set_deserialize_strict({
         { "wipe_tower_no_sparse_layers", "0" },
-        { "prime_tower_purge_into_brim", "1" },
+        { "prime_tower_monolithic_base", "1" },
         { "top_surface_filament_id",     1 },
         { "bottom_surface_filament_id",  1 },
         { "outer_wall_filament_id",      1 },
@@ -1250,12 +1252,12 @@ TEST_CASE("The multimaterial prime tower with purge into brim keeps its brim on 
             CHECK(second.farthest < first.nearest);
         break;
     }
-    CHECK_THAT(gcode(print), Catch::Matchers::ContainsSubstring("PURGE_INTO_BRIM_START"));
+    CHECK_THAT(gcode(print), Catch::Matchers::ContainsSubstring("MONOLITHIC_BASE_START"));
 }
 
 TEST_CASE("The multimaterial prime tower prints a solid base before the core starts when sparse layers are kept", "[WipeTower]")
 {
-    // With sparse layers kept and no purge into brim, the first layers use one
+    // With sparse layers kept and no monolithic base, the first layers use one
     // filament only. The first tower layer must carry the brim and the outer
     // walls, the following sparse layers are solid tower layers (walls and
     // infill), and the first layer with a colour change prints shell and core on
@@ -1263,7 +1265,7 @@ TEST_CASE("The multimaterial prime tower prints a solid base before the core sta
     DynamicPrintConfig config = multimaterial_tower_config(true);
     config.set_deserialize_strict({
         { "wipe_tower_no_sparse_layers", "0" },
-        { "prime_tower_purge_into_brim", "0" },
+        { "prime_tower_monolithic_base", "0" },
         { "top_surface_filament_id",     1 },
         { "bottom_surface_filament_id",  1 },
         { "outer_wall_filament_id",      1 },
@@ -1316,7 +1318,7 @@ TEST_CASE("The multimaterial prime tower prints one solid layer before the first
     DynamicPrintConfig config = multimaterial_tower_config(true);
     config.set_deserialize_strict({
         { "wipe_tower_no_sparse_layers", "0" },
-        { "prime_tower_purge_into_brim", "0" },
+        { "prime_tower_monolithic_base", "0" },
         { "top_surface_filament_id",     1 },
         { "bottom_surface_filament_id",  1 },
         { "outer_wall_filament_id",      1 },

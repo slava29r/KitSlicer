@@ -2477,7 +2477,7 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionFloat,              prime_tower_brim_width))
     ((ConfigOptionFloat,              prime_tower_brim_object_gap))
     ((ConfigOptionFloat,              prime_tower_brim_flow_ratio))
-    ((ConfigOptionBool,               prime_tower_purge_into_brim))
+    ((ConfigOptionBool,               prime_tower_monolithic_base))
     ((ConfigOptionPercent,            prime_tower_infill_gap))
     ((ConfigOptionBool,               prime_tower_skip_points))
     ((ConfigOptionBool,               prime_tower_flat_ironing))

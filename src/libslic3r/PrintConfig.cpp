@@ -3413,10 +3413,11 @@ void PrintConfigDef::init_fff_params()
     def->enum_labels = def_top_fill_pattern->enum_labels;
     def->set_default_value(new ConfigOptionEnum<InfillPattern>(ipMonotonic));
 
-    def = this->add("prime_tower_purge_into_brim", coBool);
-    def->label = L("Purge into brim");
+    def = this->add("prime_tower_monolithic_base", coBool);
+    def->label = L("Monolithic base");
     def->category = L("Multimaterial");
-    def->tooltip = L("On the prime tower's first layer, purge into the brim instead of a block under the tower. "
+    def->aliases = { "prime_tower_purge_into_brim" };
+    def->tooltip = L("Build the prime tower's first layer as one monolithic base instead of a block under the tower. "
                      "The brim is split into equal concentric bands, one per filament that purges on that layer, "
                      "printed outside-in. The first filament prints the outer band, where the line starts. "
                      "The last filament prints the band against the tower and the solid tower base. "
@@ -10448,10 +10449,11 @@ def = this->add("wave_overhang_spacing_mode", coEnum);
     def->mode = comAdvanced;
     def->set_default_value(new ConfigOptionFloat(1));
 
-    def = this->add("prime_tower_purge_into_brim", coBool);
-    def->label = L("Purge into brim");
+    def = this->add("prime_tower_monolithic_base", coBool);
+    def->label = L("Monolithic base");
     def->category = L("Multimaterial");
-    def->tooltip = L("On the prime tower's first layer, purge into the brim instead of a block under the tower. "
+    def->aliases = { "prime_tower_purge_into_brim" };
+    def->tooltip = L("Build the prime tower's first layer as one monolithic base instead of a block under the tower. "
                      "The brim is split into equal concentric bands, one per filament that purges on that layer, "
                      "printed outside-in. The first filament prints the outer band, where the line starts. "
                      "The last filament prints the band against the tower and the solid tower base. "
@@ -12295,6 +12297,14 @@ void PrintConfigDef::handle_legacy(t_config_option_key &opt_key, std::string &va
     }
 
     if (! print_config_def.has(opt_key)) {
+        // Aliases (e.g. prime_tower_purge_into_brim -> prime_tower_monolithic_base) are
+        // canonicalised here, before the has() check drops unknown keys.
+        for (const auto &opt : print_config_def.options)
+            for (const t_config_option_key &alias : opt.second.aliases)
+                if (alias == opt_key) {
+                    opt_key = opt.first;
+                    return;
+                }
         opt_key = "";
         return;
     }

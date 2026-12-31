@@ -1073,7 +1073,7 @@ WipeTower2::WipeTower2(const PrintConfig& config, const PrintRegionConfig& defau
     m_wipe_tower_brim_width(float(config.prime_tower_brim_width)),
     m_wipe_tower_brim_object_gap(float(config.prime_tower_brim_object_gap)),
     m_wipe_tower_brim_flow_ratio(float(config.prime_tower_brim_flow_ratio)),
-    m_purge_into_brim(config.prime_tower_purge_into_brim.value),
+    m_monolithic_base(config.prime_tower_monolithic_base.value),
     m_wipe_tower_cone_angle(float(config.wipe_tower_cone_angle)),
     m_extra_flow(float(config.wipe_tower_extra_flow/100.)),
     m_extra_spacing_wipe(float(config.wipe_tower_extra_spacing/100. * config.wipe_tower_extra_flow/100.)),
@@ -1454,7 +1454,7 @@ WipeTower::ToolChangeResult WipeTower2::tool_change(size_t tool, bool print_shel
         writer.travel(writer.x(), writer.y()-m_perimeter_width); // cooling and loading were done a bit down the road
         // Anchor the first layer before the purge. Walls are printed afterwards, in
         // finish_layer(), once the infill they have to weld to is already down.
-        if (print_shell && is_first_layer() && !m_purge_into_brim) {
+        if (print_shell && is_first_layer() && !m_monolithic_base) {
             const Vec2f wipe_start(writer.x(), writer.y());
             extrude_first_layer_brim(writer);
             writer.travel(wipe_start);
@@ -1475,7 +1475,7 @@ WipeTower::ToolChangeResult WipeTower2::tool_change(size_t tool, bool print_shel
                 writer.extrude_explicit(target_x, writer.y(), pre_len, 600.f);
             }
         }
-        const bool purge_layer   = m_purge_into_brim && is_first_layer() && tool != (unsigned int)(-1);
+        const bool purge_layer   = m_monolithic_base && is_first_layer() && tool != (unsigned int)(-1);
         const bool purged_in_brim = purge_layer && extrude_purge_brim_for_tool(writer, tool);
         if (!purged_in_brim && !purge_layer)
             toolchange_Wipe(writer, cleaning_box, wipe_volume, interface_layer, false, fill_box);     // Wipe the newly loaded filament until the end of the assigned wipe area.
@@ -2223,7 +2223,7 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
                                  m_wipe_tower_width, m_wipe_tower_depth, m_internal_rotation);
     if (first_layer && !m_brim_done_this_layer) {
         writer.apply_first_layer_adhesion(m_filpar[m_current_tool].first_layer_temperature, true);
-        if (m_purge_into_brim)
+        if (m_monolithic_base)
             extrude_purge_brim_for_tool(writer, m_current_tool);
         else
             extrude_first_layer_brim(writer);
@@ -2239,7 +2239,7 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
                               m_layer_info->tool_changes.empty() && !(m_layer_info + 1)->tool_changes.empty();
 
     // inner perimeter of the sparse section, if there is space for it:
-    if (!(first_layer && m_purge_into_brim) && fill_box.ru.y() - fill_box.rd.y() > m_perimeter_width - WT_EPSILON)
+    if (!(first_layer && m_monolithic_base) && fill_box.ru.y() - fill_box.rd.y() > m_perimeter_width - WT_EPSILON)
         writer.rectangle(fill_box.ld, fill_box.rd.x()-fill_box.ld.x(), fill_box.ru.y()-fill_box.rd.y(), feedrate);
 
     // we are in one of the corners, travel to ld along the perimeter:
@@ -2250,7 +2250,7 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
     const float dy = (fill_box.lu.y() - fill_box.ld.y() - m_perimeter_width);
     float left = fill_box.lu.x() + 2*m_perimeter_width;
     float right = fill_box.ru.x() - 2 * m_perimeter_width;
-    if ((mm_transition || !(first_layer && m_purge_into_brim)) && dy > m_perimeter_width)
+    if ((mm_transition || !(first_layer && m_monolithic_base)) && dy > m_perimeter_width)
     {
         writer.travel(fill_box.ld + Vec2f(m_perimeter_width * 2, 0.f))
             .append(";--------------------\n"
@@ -2307,7 +2307,7 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
     // Purge and sparse infill are down. Two wall loops on top of that: the inner one welds
     // to the fill, the outer one stays on the previous layer's wall.
     Polygon poly;
-    if (first_layer && m_purge_into_brim) {
+    if (first_layer && m_monolithic_base) {
         m_shell_done_this_layer = true;
     } else {
         poly = extrude_tower_shell(writer, first_layer);
@@ -2404,7 +2404,7 @@ static void extrude_closed_loop(WipeTowerWriter2 &writer, const Polygon &loop, f
     }
 }
 
-void WipeTower2::prepare_purge_into_brim(WipeTowerWriter2 &writer)
+void WipeTower2::prepare_monolithic_base(WipeTowerWriter2 &writer)
 {
     if (m_purge_brim_ready)
         return;
@@ -2542,11 +2542,11 @@ void WipeTower2::prepare_purge_into_brim(WipeTowerWriter2 &writer)
 bool WipeTower2::extrude_purge_brim_for_tool(WipeTowerWriter2 &writer, size_t tool)
 {
     if (!m_purge_brim_ready)
-        prepare_purge_into_brim(writer);
+        prepare_monolithic_base(writer);
     const auto found = m_purge_brim_loops.find(tool);
     if (found == m_purge_brim_loops.end() || found->second.empty())
         return is_first_layer();
-    writer.append("; PURGE_INTO_BRIM_START\n");
+    writer.append("; MONOLITHIC_BASE_START\n");
     const float brim_feedrate = m_first_layer_speed * 60.f;
     writer.feedrate(brim_feedrate);
     const float old_flow = writer.get_extrusion_flow();
@@ -2554,7 +2554,7 @@ bool WipeTower2::extrude_purge_brim_for_tool(WipeTowerWriter2 &writer, size_t to
     for (const Polygon &loop : found->second)
         extrude_closed_loop(writer, loop, brim_feedrate);
     writer.set_extrusion_flow(old_flow);
-    writer.append("; PURGE_INTO_BRIM_END\n");
+    writer.append("; MONOLITHIC_BASE_END\n");
     return true;
 }
 
@@ -2720,9 +2720,9 @@ WipeTower2::WipeTowerInfo::ToolChange WipeTower2::set_toolchange(size_t old_tool
 	return WipeTowerInfo::ToolChange(old_tool, new_tool, ramming_depth + wiping_depth, ramming_depth, first_wipe_line, wipe_volume);
 }
 
-void WipeTower2::apply_purge_into_brim_first_layer()
+void WipeTower2::apply_monolithic_base_first_layer()
 {
-    if (!m_purge_into_brim || !m_sparse_layers_skipped)
+    if (!m_monolithic_base || !m_sparse_layers_skipped)
         // Sparse layers are printed, so the first layer already carries the
         // brim; do not move it to the first layer with a toolchange.
         return;
@@ -3200,7 +3200,7 @@ WipeTower::ToolChangeResult WipeTower2::mm_region_layer(int units)
     if (this->is_first_layer())
         writer.apply_first_layer_adhesion(m_filpar[m_current_tool].first_layer_temperature, true);
 
-    if (m_purge_into_brim && first_layer)
+    if (m_monolithic_base && first_layer)
         extrude_purge_brim_for_tool(writer, m_current_tool);
     // The region is always printed: in purge-into-brim mode the brim above is the
     // shell's, and mm_extrude_shell() skips it (m_brim_done_this_layer) to print the wall.
@@ -3253,7 +3253,7 @@ WipeTower::ToolChangeResult WipeTower2::mm_tool_change(size_t new_tool, int unit
         writer.apply_first_layer_adhesion(new_temp, true);
     toolchange_Load(writer, region_box);
 
-    const bool purge_layer = m_purge_into_brim && first_layer;
+    const bool purge_layer = m_monolithic_base && first_layer;
     if (purge_layer)
         extrude_purge_brim_for_tool(writer, new_tool);
     // Always print the region: the shell's brim was printed above (all of it, by the
@@ -3353,7 +3353,7 @@ void WipeTower2::generate(std::vector<std::vector<WipeTower::ToolChangeResult>> 
         return;
 
     apply_no_sparse_first_layer_height();
-    apply_purge_into_brim_first_layer();
+    apply_monolithic_base_first_layer();
     // Before planning: the layer heights this rewrites feed the extrusion flow of every later pass.
     if (m_sparse_layers_combined)
         combine_sparse_wipe_tower_plan(m_plan, m_filpar, m_first_layer_idx, m_current_tool);

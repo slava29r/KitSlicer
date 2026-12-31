@@ -569,7 +569,7 @@ bool Print::invalidate_state_by_config_options(const ConfigOptionResolver & /* n
             || opt_key == "prime_tower_brim_width"
             || opt_key == "prime_tower_brim_object_gap"
             || opt_key == "prime_tower_brim_flow_ratio"
-            || opt_key == "prime_tower_purge_into_brim"
+            || opt_key == "prime_tower_monolithic_base"
             || opt_key == "wipe_tower_type"
             || opt_key == "prime_tower_skip_points"
             || opt_key == "prime_tower_line_width"
@@ -6777,7 +6777,7 @@ void Print::_make_wipe_tower()
         // Sparse layers are kept exactly as configured: with "no sparse layers"
         // off they are the solid base of the tower (first layer: brim + walls,
         // following layers: walls + infill), and the first colour-change layer
-        // prints shell and core on top of that base. Purge into brim does not
+        // prints shell and core on top of that base. Monolithic base does not
         // force them away - the first layer is a real printed layer either way.
 
         // wipe_tower.set_retract();
