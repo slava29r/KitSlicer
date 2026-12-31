@@ -10484,6 +10484,7 @@ TEST_CASE("An orphan beside a chain is reported exactly once", "[Preset][Bundle]
         }
     CHECK(orphan_reports == 1);
     CHECK(orphan_substitutions == 1);
+}
 
 // Orca: the adjustment is only useful if it survives full config assembly - the unit tests for
 // apply_filament_z_offset() pass whether or not it is wired into the config the slicer consumes.

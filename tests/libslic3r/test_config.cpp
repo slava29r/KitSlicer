@@ -2368,6 +2368,8 @@ TEST_CASE("resize_flush_volumes_matrix keeps the pairs and nozzles the old layou
         resize_flush_volumes_matrix(config, 2, 1);
         CHECK(matrix() == std::vector<double>{ 0, 123, 456, 0 });
     }
+}
+
 TEST_CASE("The filament first layer Z offset defaults to no change", "[Config][FilamentZOffset]") {
     // Default 0 is what keeps every existing profile printing exactly as it did before.
     const ConfigOptionDef *def = print_config_def.get("filament_first_layer_z_offset");
