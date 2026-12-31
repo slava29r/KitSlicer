@@ -4070,7 +4070,8 @@ void TabPrint::build()
         optgroup->append_single_option_line("fuzzy_skin_layers_between_ripple_offset", "others_settings_fuzzy_skin#layers-between-ripple-offset");
         optgroup->append_single_option_line("fuzzy_skin_first_layer", "others_settings_fuzzy_skin#apply-fuzzy-skin-to-first-layer");
 
-        optgroup = page->new_optgroup(L("Fuzzyficator"), L"fuzzyficator");
+        // No fuzzyficator.svg icon; reuse the fuzzy_skin one.
+        optgroup = page->new_optgroup(L("Fuzzyficator"), L"fuzzy_skin");
         optgroup->append_single_option_line("fuzzyficator", "others_settings_fuzzyficator#enable");
         optgroup->append_single_option_line("fuzzyficator_resolution", "others_settings_fuzzyficator#resolution");
         optgroup->append_single_option_line("fuzzyficator_z_min", "others_settings_fuzzyficator#z-min");
