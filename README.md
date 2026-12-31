@@ -59,7 +59,7 @@ Run **`KitSlicer_portable.bat`** so profiles stay in the `data` folder next to t
 - *kit* — это кит.
 - *kit* — это KIT: набор, собранный из разных частей.
 
-На логотипе — милый котик-мутант, такой же сборный из разных частей, как и эта сборка: голова и лапы кота, хвост — плавник кита, бирюзовые вставки — цвет `Kit` `#00ACB2`.
+На логотипе — милый котик-мутант, такой же сборный из разных частей, как и эта сборка
 
 **English:**
 
@@ -69,6 +69,6 @@ Why *Kit*? It is a wordplay in the author's language:
 - *kit* is a whale.
 - *kit* is a KIT — a set assembled from different parts.
 
-The logo shows a cute cat-whale mutant, just like this build: a cat's head and paws, a whale's fluke for a tail, and the teal `#00ACB2` accents of `Kit`.
+The logo shows a cute cat-whale mutant, just like this build
 
 License: **AGPL-3.0** (same as upstream). Optional Bambu networking plugin uses non-free Bambu libraries.
