@@ -5576,7 +5576,7 @@ void PrintConfigDef::init_fff_params()
     def = this->add("fuzzyficator", coBool);
     def->label = L("Fuzzyficator (non-planar fuzzy skin)");
     def->category = L("Others");
-    def->tooltip = L("Port of TengerTechnologies/Fuzzyficator: displaces Z randomly within fuzzyficator_z_min..z_max on top surfaces and overhang bridges, segmenting extrusion moves by fuzzyficator_resolution. Off by default. Detailed parameters are in Advanced mode, under Others.");
+    def->tooltip = L("Port of TengerTechnologies/Fuzzyficator: displaces Z randomly within fuzzyficator_z_min..z_max on top surfaces and overhang bridges, segmenting extrusion moves by fuzzyficator_resolution. Off by default. Z range, top/lower surface and resolution are under Others in Simple mode; advanced parameters are in Advanced mode, under Others.");
     // Simple mode: the toggle itself must be discoverable without Advanced.
     def->mode = comSimple;
     def->set_default_value(new ConfigOptionBool(false));
@@ -5588,7 +5588,7 @@ void PrintConfigDef::init_fff_params()
     def->sidetext = L("mm");
     def->min = 0.01f;
     def->max = 5.f;
-    def->mode = comAdvanced;
+    def->mode = comSimple;
     def->set_default_value(new ConfigOptionFloat(0.3f));
 
     def = this->add("fuzzyficator_z_min", coFloat);
@@ -5596,7 +5596,7 @@ void PrintConfigDef::init_fff_params()
     def->category = L("Others");
     def->tooltip = L("Minimum Z displacement (mm) for fuzzyficator segments.");
     def->sidetext = L("mm");
-    def->mode = comAdvanced;
+    def->mode = comSimple;
     def->set_default_value(new ConfigOptionFloat(0.f));
 
     def = this->add("fuzzyficator_z_max", coFloat);
@@ -5604,7 +5604,7 @@ void PrintConfigDef::init_fff_params()
     def->category = L("Others");
     def->tooltip = L("Maximum Z displacement (mm) for fuzzyficator segments.");
     def->sidetext = L("mm");
-    def->mode = comAdvanced;
+    def->mode = comSimple;
     def->set_default_value(new ConfigOptionFloat(0.3f));
 
     def = this->add("fuzzyficator_connect_walls", coBool);
@@ -5634,14 +5634,14 @@ void PrintConfigDef::init_fff_params()
     def->label = L("Fuzzyficator lower surface (overhang bridges)");
     def->category = L("Others");
     def->tooltip = L("Apply fuzzyficator to overhang bridge layers.");
-    def->mode = comAdvanced;
+    def->mode = comSimple;
     def->set_default_value(new ConfigOptionBool(true));
 
     def = this->add("fuzzyficator_top_surface", coBool);
     def->label = L("Fuzzyficator top surface");
     def->category = L("Others");
     def->tooltip = L("Apply fuzzyficator to top surface layers.");
-    def->mode = comAdvanced;
+    def->mode = comSimple;
     def->set_default_value(new ConfigOptionBool(true));
 
     def = this->add("fuzzyficator_bridge_compensation_multiplier", coFloat);
