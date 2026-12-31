@@ -7167,8 +7167,14 @@ void Print::_make_wipe_tower()
                 check_footprint(local, tower.pos.cast<double>(), tower.filament_id);
         }
     } else if (m_wipe_tower_data.wipe_tower_mesh_data) {
-        check_footprint(m_wipe_tower_data.wipe_tower_mesh_data->bottom,
-                        Vec2d(m_config.wipe_tower_x.get_at(m_plate_index), m_config.wipe_tower_y.get_at(m_plate_index)));
+        Vec2f pos(m_config.wipe_tower_x.get_at(m_plate_index), m_config.wipe_tower_y.get_at(m_plate_index));
+        const Polygon local_fp = m_wipe_tower_data.wipe_tower_mesh_data->bottom;
+        Polygons bed = get_extruder_shared_printable_polygon();
+        const Vec2f clamped = clamp_wipe_tower_pos_to_printable(local_fp, pos,
+                                                                m_config.wipe_tower_rotation_angle.value, bed);
+        if ((clamped - pos).squaredNorm() > EPSILON)
+            pos = clamped;
+        check_footprint(m_wipe_tower_data.wipe_tower_mesh_data->bottom, pos.cast<double>());
     }
 
     // A layer that also prints the prime tower is not spiralized, so a spiral vase height range
