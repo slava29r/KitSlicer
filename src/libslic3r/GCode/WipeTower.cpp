@@ -987,13 +987,6 @@ public:
         return *this;
     }
 
-    WipeTowerWriter& change_analyzer_layer_height(float layer_height) {
-        // adds tag for analyzer:
-        std::stringstream str;
-        str << ";" << GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height) << Slic3r::float_to_string_decimal_point(layer_height, 6) << "\n";
-        m_gcode += str.str();
-        return *this;
-    }
 
 #if ENABLE_GCODE_VIEWER_DATA_CHECKING
     WipeTowerWriter& change_analyzer_mm3_per_mm(float len, float e) {
@@ -1028,8 +1021,6 @@ public:
 	WipeTowerWriter&				 set_line_width(float line_width)
 		{ m_line_width = line_width; return *this; }
 
-	WipeTowerWriter&				 set_line_width(float line_width)
-		{ m_line_width = line_width; return *this; }
 
 	WipeTowerWriter&				 set_y_shift(float shift) {
         m_current_pos.y() -= shift-m_y_shift;
@@ -1347,11 +1338,7 @@ public:
                 } else if (i == 2 && flow_changed) {
                     set_extrusion_flow(saved_flow);
                     append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height, m_bbl_tags) + Slic3r::float_to_string_decimal_point(m_layer_height, 6) + "\n");
-                    append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height) + Slic3r::float_to_string_decimal_point(0.2, 6) + "\n");
                     flow_changed = true;
-                } else if (i == 2 && flow_changed) {
-                    set_extrusion_flow(saved_flow);
-                    append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height) + Slic3r::float_to_string_decimal_point(m_layer_height, 6) + "\n");
                 }
             }
             extrude(corners[i], f);
@@ -1365,7 +1352,6 @@ public:
         if (need_change_flow) {
             set_extrusion_flow(wipe_tower->extrusion_flow_for(0.2f, m_line_width));
             append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height, m_bbl_tags) + Slic3r::float_to_string_decimal_point(0.2, 6) + "\n");
-            append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height) + Slic3r::float_to_string_decimal_point(0.2, 6) + "\n");
         }
         if (abs(x() - p0.x()) > abs(x() - p1.x())) std::swap(p0, p1);
         travel(p0.x(), y());
@@ -1374,7 +1360,6 @@ public:
         if (need_change_flow) {
             set_extrusion_flow(saved_flow);
             append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height, m_bbl_tags) + Slic3r::float_to_string_decimal_point(m_layer_height, 6) + "\n");
-            append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height) + Slic3r::float_to_string_decimal_point(m_layer_height, 6) + "\n");
         }
         return (*this);
     }
@@ -1735,7 +1720,6 @@ public:
         std::string buffer;
         // Only wait before cooling: G1 is non-blocking, so M104 cool-down must not start mid-travel.
         // Heating can start early and does not need M400.
-        if (wait_for_moves && !is_heating)
         // Orca: Bambu Studio's multi-nozzle tower (handle_hotend_as_extruder) only; the other printers keep
         // waiting before heating as well, and get no W/C marks.
         if (wait_for_moves && (!is_heating || !m_handle_hotend_as_extruder))
@@ -2623,11 +2607,6 @@ Vec2f WipeTower::get_next_pos(const WipeTower::box_coordinates &cleaning_box, fl
     const float &xr = cleaning_box.rd.x();
     const float dy = wipe_line_spacing(solid_toolchange);
     const float box_depth = cleaning_box.lu.y() - cleaning_box.ld.y();
-    float y_offset = std::max(0.f, box_depth - dy);
-    if (!solid_toolchange && xr > xl) {
-        const int line_count = std::max(1, int(std::ceil(wipe_length / (xr - xl))));
-        // N rows of purge span N - 1 line spacings.
-        y_offset = std::min(float(line_count - 1) * dy, y_offset);
     float y_offset;
     if (m_handle_hotend_as_extruder) {
         const float dy = wipe_line_spacing(solid_toolchange);
@@ -2878,7 +2857,6 @@ WipeTower::NozzleChangeResult WipeTower::nozzle_change(int old_filament_id, int 
     auto format_nozzle_change_line = [](bool start, int old_filament_id, int new_filament_id)->std::string {
         char buff[64];
         std::string tag = start ? GCodeProcessor::reserved_tag(GCodeProcessor::ETags::NozzleChangeStart, m_bbl_tags) : GCodeProcessor::reserved_tag(GCodeProcessor::ETags::NozzleChangeEnd, m_bbl_tags);
-        std::string tag = start ? GCodeProcessor::Nozzle_Change_Start_Tag : GCodeProcessor::Nozzle_Change_End_Tag;
         snprintf(buff, sizeof(buff), ";%s OF%d NF%d\n", tag.c_str(), old_filament_id, new_filament_id);
         return std::string(buff);
         };
@@ -4037,7 +4015,6 @@ WipeTower::ToolChangeResult WipeTower::tool_change_new(size_t new_tool, bool sol
     box_coordinates cleaning_box(Vec2f(new_tool_width, block->cur_depth), m_wipe_tower_width - 2 * new_tool_width, wipe_depth-nozzle_change_depth);
 
     WipeTowerWriter writer(slab_height, new_tool_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting, m_bbl_tags);
-    WipeTowerWriter writer(slab_height, new_tool_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting);
     writer.set_extrusion_flow(m_extrusion_flow)
         .set_z(m_z_pos)
         .set_initial_tool(m_current_tool)
@@ -4200,7 +4177,6 @@ WipeTower::NozzleChangeResult WipeTower::ramming(int old_filament_id, int new_fi
     const float ramming_slab_height = slab_height_for(old_filament_id, m_cur_layer_id, m_layer_height);
     float nz_extrusion_flow = extrusion_flow_for(ramming_slab_height, nc_width);
     WipeTowerWriter writer(ramming_slab_height, nc_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting, m_bbl_tags);
-    WipeTowerWriter writer(ramming_slab_height, nc_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting);
     writer.set_extrusion_flow(nz_extrusion_flow)
         .set_z(m_z_pos)
         .set_initial_tool(m_current_tool)
@@ -4279,7 +4255,6 @@ WipeTower::NozzleChangeResult WipeTower::ramming(int old_filament_id, int new_fi
             if (need_thick_bridge_flow(writer.pos().y(), ramming_slab_height)) {
                 writer.set_extrusion_flow(extrusion_flow_for(0.2f, nc_width));
                 writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height, m_bbl_tags) + Slic3r::float_to_string_decimal_point(0.2, 6) + "\n");
-                writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height) + Slic3r::float_to_string_decimal_point(0.2, 6) + "\n");
                 need_change_flow = true;
             }
             if (m_left_to_right)
@@ -4292,7 +4267,6 @@ WipeTower::NozzleChangeResult WipeTower::ramming(int old_filament_id, int new_fi
             if (need_change_flow) {
                 writer.set_extrusion_flow(extrusion_flow_for(ramming_slab_height, nc_width));
                 writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height, m_bbl_tags) + Slic3r::float_to_string_decimal_point(ramming_slab_height, 6) + "\n");
-                writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height) + Slic3r::float_to_string_decimal_point(ramming_slab_height, 6) + "\n");
                 need_change_flow = false;
             }
             writer.extrude(writer.x(), writer.y() + dy, nozzle_change_speed, LimitRamming);
@@ -4300,7 +4274,6 @@ WipeTower::NozzleChangeResult WipeTower::ramming(int old_filament_id, int new_fi
         }
         if (need_change_flow) {
             writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height, m_bbl_tags) + Slic3r::float_to_string_decimal_point(ramming_slab_height, 6) + "\n");
-            writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height) + Slic3r::float_to_string_decimal_point(ramming_slab_height, 6) + "\n");
         }
 
         writer.set_extrusion_flow(nz_extrusion_flow);
@@ -4443,7 +4416,6 @@ WipeTower::NozzleChangeResult WipeTower::idle_travel_cooling(int old_filament_id
     }
 
     WipeTowerWriter writer(m_layer_height, m_perimeter_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting, m_bbl_tags);
-    WipeTowerWriter writer(m_layer_height, m_perimeter_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting);
     writer.set_extrusion_flow(m_extrusion_flow)
         .set_z(m_z_pos)
         .set_initial_tool(m_current_tool)
@@ -4530,7 +4502,6 @@ WipeTower::ToolChangeResult WipeTower::finish_layer_new(bool extrude_perimeter, 
     const float wall_flow  = extrusion_flow_for(m_layer_height, wall_width);
 
     WipeTowerWriter writer(m_layer_height, wall_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting, m_bbl_tags);
-    WipeTowerWriter writer(m_layer_height, wall_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting);
     writer.set_extrusion_flow(wall_flow)
         .set_z(m_z_pos)
         .set_initial_tool(m_current_tool)
@@ -4580,10 +4551,6 @@ WipeTower::ToolChangeResult WipeTower::finish_layer_new(bool extrude_perimeter, 
                                   band_fill_depth(m_wipe_tower_blocks.front(), m_cur_layer_id) :
                                   m_layer_info->depth) -
                              2 * wall_width;
-        // Use the band's own depth: m_layer_info->depth is locked to the full tower depth when the outer
-        // walls are kept unshrunk (side scrape), which would lay the grid over an area nothing supports.
-        if (m_wipe_tower_blocks.size() == 1)
-            fill_box_depth = band_fill_depth(m_wipe_tower_blocks.front(), m_cur_layer_id) - 2 * wall_width;
         fill_boxes.emplace_back(Vec2f(wall_width, wall_width), m_wipe_tower_width - 2 * wall_width, fill_box_depth);
     }
 
@@ -4830,11 +4797,6 @@ WipeTower::ToolChangeResult WipeTower::finish_layer_new(bool extrude_perimeter, 
             // Save actual brim width to be later passed to the Print object, which will use it
             // for skirt calculation and pass it to GLCanvas for precise preview box
             m_wipe_tower_brim_width_real = first_loop_step + (loops_num - 1) * spacing + spacing / 2.f + (first_layer && std::abs(m_wipe_tower_brim_object_gap) > EPSILON ? m_wipe_tower_brim_object_gap : 0.f);
-        if (wall_first_layer) {
-            // Save actual brim width to be later passed to the Print object, which will use it
-            // for skirt calculation and pass it to GLCanvas for precise preview box
-            m_wipe_tower_brim_width_real = first_loop_step + (loops_num - 1) * spacing + spacing / 2.f;
-            //m_wipe_tower_brim_width_real = wt_box.ld.x() - box.ld.x() + spacing / 2.f;
         }
         //wt_box = box;
     }
@@ -4872,7 +4834,6 @@ WipeTower::ToolChangeResult WipeTower::finish_block(const WipeTowerBlock &block,
     float filament_e_flow = slab_height * (fill_width - slab_height * (1.f - float(M_PI) / 4.f)) / m_filpar[filament_id].filament_area;
 
     WipeTowerWriter writer(slab_height, fill_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting, m_bbl_tags);
-    WipeTowerWriter writer(slab_height, fill_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting);
     writer.set_extrusion_flow(filament_e_flow)
         .set_z(m_z_pos)
         .set_initial_tool(filament_id)
@@ -4884,7 +4845,6 @@ WipeTower::ToolChangeResult WipeTower::finish_block(const WipeTowerBlock &block,
     writer.set_first_layer(first_layer);
 
     writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_Start, m_bbl_tags) + "\n");
-    writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_Start) + "\n");
 
     float feedrate = calc_tower_feedrate(filament_id, filament_e_flow, first_layer);
 
@@ -5015,7 +4975,6 @@ WipeTower::ToolChangeResult WipeTower::finish_block_solid(const WipeTowerBlock &
     }
 
     WipeTowerWriter writer(extrusion_height, fill_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting, m_bbl_tags);
-    WipeTowerWriter writer(extrusion_height, fill_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting);
     writer.set_extrusion_flow(e_flow)
         .set_z(m_z_pos)
         .set_initial_tool(filament_id)
@@ -5486,7 +5445,6 @@ void WipeTower::toolchange_wipe_new(WipeTowerWriter &writer, const box_coordinat
     // BBS: add the note for gcode-check, when the flow changed, the width should follow the change
     if (first_layer) {
         writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Width, m_bbl_tags) + Slic3r::float_to_string_decimal_point(m_first_layer_flow_ratio * tool_width, 6) + "\n");
-        writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Width) + Slic3r::float_to_string_decimal_point(m_first_layer_flow_ratio * tool_width, 6) + "\n");
     }
 
     //if (solid_tool_toolchange && m_filpar[m_current_tool].filament_tower_interface_print_temp != m_filpar[m_current_tool].nozzle_temperature)
@@ -5603,7 +5561,6 @@ void WipeTower::toolchange_wipe_new(WipeTowerWriter &writer, const box_coordinat
         if (need_change_flow) {
             writer.set_extrusion_flow(extrusion_flow_for(0.2f, tool_width));
             writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height, m_bbl_tags) + Slic3r::float_to_string_decimal_point(0.2, 6) + "\n");
-            writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height) + Slic3r::float_to_string_decimal_point(0.2, 6) + "\n");
         }
         float flat_iron_area = m_filpar[m_current_tool].flat_iron_area;
         float ironing_length = 3.;
@@ -5664,7 +5621,6 @@ void WipeTower::toolchange_wipe_new(WipeTowerWriter &writer, const box_coordinat
         if (need_change_flow) {
             writer.set_extrusion_flow(m_extrusion_flow);
             writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height, m_bbl_tags) + Slic3r::float_to_string_decimal_point(wipe_slab_height, 6) + "\n");
-            writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Height) + Slic3r::float_to_string_decimal_point(wipe_slab_height, 6) + "\n");
         }
 
         if (!is_from_up && (writer.y() + dy - float(EPSILON) >cleaning_box.lu.y() - tool_width))
@@ -5695,7 +5651,6 @@ void WipeTower::toolchange_wipe_new(WipeTowerWriter &writer, const box_coordinat
     writer.set_extrusion_flow(m_extrusion_flow); // Reset the extrusion flow.
     // BBS: add the note for gcode-check when the flow changed
     if (first_layer) { writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Width, m_bbl_tags) + Slic3r::float_to_string_decimal_point(tool_width, 6) + "\n"); }
-    if (first_layer) { writer.append(";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Width) + Slic3r::float_to_string_decimal_point(tool_width, 6) + "\n"); }
 }
 
 float WipeTower::min_layer_height_for_filament(int filament_id) const
@@ -8743,7 +8698,6 @@ WipeTower::ToolChangeResult WipeTower::only_generate_out_wall(bool is_new_mode)
     m_out_wall_only_width = wall_width;
 
     WipeTowerWriter writer(m_layer_height, wall_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting, m_bbl_tags);
-    WipeTowerWriter writer(m_layer_height, wall_width, m_gcode_flavor, m_filpar, m_enable_arc_fitting);
     writer.set_extrusion_flow(wall_flow)
         .set_z(m_z_pos)
         .set_initial_tool(m_current_tool)

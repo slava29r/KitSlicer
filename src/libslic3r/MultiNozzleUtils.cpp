@@ -286,13 +286,6 @@ std::vector<int> add_virtual_rack_hotends(const MachineTopology           &topol
     return capacities;
 }
 
-std::vector<double> missing_rack_nozzle_diameters(const MachineTopology &topology, const PrintConfig &print_config, const std::vector<unsigned int> &filament_ids)
-{
-    std::vector<double> missing;
-    std::vector<double> installed;
-    for (const MachineTopology::Nozzle &nozzle : topology.nozzles)
-        if (nozzle.installed)
-            installed.emplace_back(nozzle.diameter);
 std::vector<NozzleInfo> build_nozzle_list_from_extruder_nozzles(const PrintConfig &print_config)
 {
     std::vector<NozzleInfo> ret;

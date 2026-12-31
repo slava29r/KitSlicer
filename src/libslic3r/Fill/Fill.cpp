@@ -2467,17 +2467,6 @@ void Layer::make_ironing()
 			if (ironing_params.extruder != -1) {
 				//TODO just_infill is currently not used.
 				ironing_params.just_infill 	= false;
-				// ORCA: Get filament-specific overrides if configured, otherwise use process values.
-				// is_nil() indexes unchecked while get_at() clamps to the first value, so an index past the
-				// override vector has to be treated as "not set" - otherwise it reads filament 1's nil.
-				const size_t extruder_idx = ironing_params.extruder - 1;
-				auto filament_override = [extruder_idx](const auto &opt, double process_value) {
-					return extruder_idx < opt.values.size() && ! opt.is_nil(extruder_idx) ? opt.get_at(extruder_idx) : process_value;
-				};
-				ironing_params.line_spacing = std::max(IRONING_SPACING_MIN, filament_override(config.filament_ironing_spacing, config.ironing_spacing.value));
-                ironing_params.inset = filament_override(config.filament_ironing_inset, config.ironing_inset);
-				ironing_params.height = default_layer_height * 0.01 * filament_override(config.filament_ironing_flow, config.ironing_flow);
-                ironing_params.speed = filament_override(config.filament_ironing_speed, config.ironing_speed);
 				// ORCA: Get filament-specific overrides if configured, otherwise use process values
 				size_t extruder_idx = ironing_params.extruder - 1;
 				ironing_params.line_spacing = std::max(IRONING_SPACING_MIN, !config.filament_ironing_spacing.is_nil(extruder_idx)

@@ -4491,8 +4491,6 @@ void organic_draw_branches(
         }
     }
 
-    tbb::parallel_for(tbb::blocked_range<size_t>(0, std::min(move_bounds.size(), slices.size()), 1),
-        [&print_object, &config, &slices, &bottom_contacts, &top_contacts, &intermediate_layers, &layer_storage, &throw_on_cancel](const tbb::blocked_range<size_t> &range) {
     const size_t                num_final_layers = std::min(move_bounds.size(), slices.size());
     const std::vector<Polygons> band_keep_out    = merged_band_keep_out(print_object, config, num_final_layers);
 

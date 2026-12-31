@@ -146,8 +146,6 @@ public:
 
     void    slices_to_fill_surfaces_clipped();
     void    prepare_fill_surfaces();
-    //BBS
-    void    make_perimeters(const SurfaceCollection &slices, const LayerRegionPtrs &compatible_regions, SurfaceCollection* fill_surfaces, ExPolygons* fill_no_overlap);
     std::vector<float> purge_extra_loop_cumulative_volumes(int already_added_loops, float volume_cap) const;
     void    apply_purge_extra_perimeters(int extra_loops);
     // perimeter_layer_height > 0 prints the walls of a multi nozzle diameter merged band at that height.

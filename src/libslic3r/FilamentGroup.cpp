@@ -109,10 +109,6 @@ namespace Slic3r
     // set of equivalent groupings. Diameter and installed state are part of it (as in Bambu Studio)
     // so that a rack holding several sizes, or empty slots, does not lose the only feasible grouping.
     static uint64_t fnv_hash_nozzle(const std::string &diameter, bool installed, int volume_type, int side, int loaded_filament = -1, int nozzle_capacity = -1)
-    // Nozzles with the same hash are interchangeable to the enumeration, which keeps one of each
-    // set of equivalent groupings. Diameter and installed state are part of it (as in Bambu Studio)
-    // so that a rack holding several sizes, or empty slots, does not lose the only feasible grouping.
-    static uint64_t fnv_hash_nozzle(const std::string &diameter, bool installed, int volume_type, int is_right_extruder, int loaded_filament = -1, int nozzle_capacity = -1)
     {
         constexpr uint64_t FNV_OFFSET_BASIS = 14695981039346656037ULL;
         constexpr uint64_t FNV_PRIME        = 1099511628211ULL;
@@ -276,7 +272,6 @@ namespace Slic3r
             int loaded_filament = (it != ctx.nozzle_info.nozzle_status.end()) ? it->second : -1;
             const int nozzle_capacity = nozzle.group_id >= 0 && nozzle.group_id < static_cast<int>(ctx.nozzle_info.per_nozzle_capacity.size()) ?
                 ctx.nozzle_info.per_nozzle_capacity[nozzle.group_id] : -1;
-            uint64_t hash = fnv_hash_nozzle(nozzle.diameter, nozzle.installed, nozzle.volume_type, nozzle_side(nozzle), loaded_filament, nozzle_capacity);
             uint64_t hash = fnv_hash_nozzle(nozzle.diameter, nozzle.installed, nozzle.volume_type, nozzle.group_id > 0, loaded_filament, nozzle_capacity);
             nozzle_type_count[hash]++;
         }
@@ -365,7 +360,6 @@ namespace Slic3r
                 int loaded_filament = (it != ctx.nozzle_info.nozzle_status.end()) ? it->second : -1;
                 const int nozzle_capacity = nozzle.group_id >= 0 && nozzle.group_id < static_cast<int>(ctx.nozzle_info.per_nozzle_capacity.size()) ?
                     ctx.nozzle_info.per_nozzle_capacity[nozzle.group_id] : -1;
-                nozzles_hash[nozzle.group_id] = fnv_hash_nozzle(nozzle.diameter, nozzle.installed, nozzle.volume_type, nozzle_side(nozzle), loaded_filament, nozzle_capacity);
                 nozzles_hash[nozzle.group_id] = fnv_hash_nozzle(nozzle.diameter, nozzle.installed, nozzle.volume_type, nozzle.group_id > 0, loaded_filament, nozzle_capacity);
             }
         }

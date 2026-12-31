@@ -550,8 +550,7 @@ void Layer::make_perimeters()
 	        // three, the walls of one of the two could be generated with the settings of the other; in both of their
 	        // groups, the region would get its walls twice, or lose them.
 	        for (LayerRegionPtrs::const_iterator it = layerm + 1; it != m_regions.end(); ++it)
-	            if (! (*it)->slices.empty() && ! done[it - m_regions.begin()]) {
-	            if (! (*it)->slices.empty() && (*it)->adaptive_merge_patches.empty()) {
+	            if (! (*it)->slices.empty() && ! done[it - m_regions.begin()] && (*it)->adaptive_merge_patches.empty()) {
 		            LayerRegion* other_layerm = *it;
 		            const PrintRegion &other_region = other_layerm->region();
                     // Per-part gradient tags a region with its owning ModelVolume; merging two
@@ -1586,6 +1585,8 @@ void Layer::apply_fine_layers(const std::map<int, std::vector<ExPolygons>> &sub_
     for (LayerRegion *layerm : m_regions)
         for (const Ramp &ramp : ramps)
             ramp_outer_walls(layerm->perimeters, ZoneDistance(ramp.zone, ramp.joints), ramp.length, ramp.pass_height);
+}
+
 // Multi nozzle diameter adaptive layer height, ported from BambuStudio. A region inside a band is extruded on
 // the group top only, at the height of the whole band; the layers below it extrude nothing.
 void Layer::make_adaptive_merged_perimeters(LayerRegion &layerm, size_t region_id)
