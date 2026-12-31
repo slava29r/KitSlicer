@@ -369,6 +369,7 @@ private:
     bool            m_sparse_layers_combined    = false;
     bool m_independent_tool_layers = false;
     bool m_is_tool_region = false;
+    bool m_last_tool_region = false;
     float m_region_y = 0.f;
     float m_shared_depth = 0.f;
     float m_shared_height = 0.f;
@@ -569,6 +570,7 @@ private:
     // support clamp. Not extruded.
     Polygon desired_wall_polygon(WipeTowerWriter2& writer);
     Polygon make_cone_wall_polygon(const WipeTower::box_coordinates& wt_box) const;
+    Polygon generate_support_cone_wall(WipeTowerWriter2& writer, const WipeTower::box_coordinates& wt_box, double feedrate, bool infill_cone, float spacing);
     // Pull `desired` back onto m_last_outer_wall. The centreline may move by at most half a
     // bead (a small overhang that still overlaps the previous bead). Returns local coordinates.
     Polygon clamp_wall_to_support(Polygon desired) const;

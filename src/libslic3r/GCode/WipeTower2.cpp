@@ -1472,7 +1472,9 @@ WipeTower::ToolChangeResult WipeTower2::tool_change(size_t tool, bool print_shel
         writer.travel(writer.x(), writer.y()-m_perimeter_width); // cooling and loading were done a bit down the road
         // Anchor the first layer before the purge. Walls are printed afterwards, in
         // finish_layer(), once the infill they have to weld to is already down.
-        if (print_shell && is_first_layer() && !m_monolithic_base) {
+        // Tool regions share one brim, printed in finish_layer() by the
+        // shared-brim region around the shared outline.
+        if (print_shell && is_first_layer() && !m_monolithic_base && !m_is_tool_region) {
             const Vec2f wipe_start(writer.x(), writer.y());
             extrude_first_layer_brim(writer);
             writer.travel(wipe_start);
@@ -2261,7 +2263,7 @@ Polygon WipeTower2::generate_region_wall(WipeTowerWriter2 &writer, float feedrat
     const float inset = !first_layer && m_region_wall_clearance > 0.f ?
         m_region_wall_clearance + 0.5f * m_perimeter_width : 0.f;
     const coord_t lower = m_region_y <= WT_EPSILON ? bounds.min.y() - 1 : scaled(m_region_y + inset);
-    const coord_t upper = m_region_y + m_wipe_tower_depth >= m_shared_depth - WT_EPSILON ?
+    const coord_t upper = m_last_tool_region || m_region_y + m_wipe_tower_depth >= m_shared_depth - WT_EPSILON ?
         bounds.max.y() + 1 : scaled(m_region_y + m_wipe_tower_depth - inset);
     Polygon region(Points{{bounds.min.x() - 1, lower}, {bounds.max.x() + 1, lower},
                                 {bounds.max.x() + 1, upper}, {bounds.min.x() - 1, upper}});
@@ -2314,10 +2316,14 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
                                  m_wipe_tower_width, m_wipe_tower_depth, m_internal_rotation);
     if (first_layer && !m_brim_done_this_layer) {
         writer.apply_first_layer_adhesion(m_filpar[m_current_tool].first_layer_temperature, true);
-        if (m_monolithic_base)
-            extrude_purge_brim_for_tool(writer, m_current_tool);
-        else
-            extrude_first_layer_brim(writer);
+        // Tool regions share one brim, printed below by the shared-brim region
+        // around the shared outline; per-region brims would duplicate it.
+        if (!m_is_tool_region) {
+            if (m_monolithic_base)
+                extrude_purge_brim_for_tool(writer, m_current_tool);
+            else
+                extrude_first_layer_brim(writer);
+        }
     }
 
     bool toolchanges_on_layer = m_layer_info->toolchanges_depth() > WT_EPSILON;
@@ -2396,15 +2402,10 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
                       ";------------------\n\n\n\n\n\n\n");
     }
 
-    // Purge and sparse infill are down. Two wall loops on top of that: the inner one welds
-    // to the fill, the outer one stays on the previous layer's wall.
+    const float spacing = m_perimeter_width - m_layer_height*float(1.-M_PI_4);
+    feedrate = first_layer ? m_first_layer_speed * 60.f : std::min(m_wipe_tower_max_purge_speed * 60.f, m_perimeter_speed * 60.f);
+
     Polygon poly;
-    if (first_layer && m_monolithic_base) {
-        m_shell_done_this_layer = true;
-    } else {
-        poly = extrude_tower_shell(writer, first_layer);
-        m_shell_done_this_layer = true;
-    }
 
     // Now prepare future wipe.
     if (!poly.empty()) {
@@ -3724,8 +3725,10 @@ void WipeTower2::generate_tool_regions(std::vector<std::vector<WipeTower::ToolCh
         region_height = m_filpar[tool].layer_height;
         largest_nozzle = std::max(largest_nozzle, m_filpar[tool].nozzle_diameter);
     }
-    for (auto &region : regions) {
+    for (size_t region_idx = 0; region_idx < regions.size(); ++region_idx) {
+        auto &region = regions[region_idx];
         auto &planner = *region.tower;
+        planner.m_last_tool_region = region_idx + 1 == regions.size();
         planner.m_region_y = region_y;
         planner.m_shared_depth = depth;
         planner.m_shared_height = tower_height;
@@ -4097,6 +4100,17 @@ Polygon WipeTower2::make_cone_wall_polygon(const WipeTower::box_coordinates& wt_
     for (const Vec2f& pt : pts)
         poly.points.push_back(Point::new_scale(pt));
     return poly;
+}
+
+Polygon WipeTower2::generate_support_cone_wall(WipeTowerWriter2& writer, const WipeTower::box_coordinates& wt_box, double feedrate, bool infill_cone, float spacing)
+{
+    Polygon outline = make_cone_wall_polygon(wt_box);
+    if (outline.size() < 3)
+        return outline;
+    if (infill_cone)
+        extrude_cone_ear_infill(writer, outline, wt_box, float(feedrate), spacing);
+    extrude_one_wall(writer, outline, float(feedrate), true);
+    return outline;
 }
 
 // Solid fill of the two cone ears on the first layer, so the bulging arc is not a single
