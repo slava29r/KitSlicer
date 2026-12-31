@@ -2125,8 +2125,8 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE0_LESS(
     (PrintRegionBaseConfig, PrintRegionWaveConfig, PrintRegionFuzzyConfig))
 
 // This object is mapped to Perl as Slic3r::Config::GCode.
-PRINT_CONFIG_CLASS_DEFINE(
-    GCodeConfig,
+PRINT_CONFIG_CLASS_DEFINE_VIRTUAL(
+    GCodeBaseConfig,
 
     ((ConfigOptionString,              before_layer_change_gcode))
     ((ConfigOptionString,              printing_by_object_gcode))
@@ -2143,24 +2143,7 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionBools,                adaptive_pressure_advance_overhangs))
     ((ConfigOptionStrings,             adaptive_pressure_advance_model))
     ((ConfigOptionFloats,              adaptive_pressure_advance_bridges))
-    // Orca / CN3D: Volumetric Temperature Compensation (VTC). Per-filament flow->temp
-    // mapping; per-extruder thermal model. Concept: Nadir @ CN3D.
-    ((ConfigOptionBools,               vtc_enabled))
-    ((ConfigOptionFloats,              vtc_slope_k))
-    ((ConfigOptionFloats,              vtc_ref_flow))
-    ((ConfigOptionFloats,              vtc_max_delta))
-    ((ConfigOptionFloats,              vtc_min_delta))
-    ((ConfigOptionStrings,             vtc_flow_mode))
-    ((ConfigOptionStrings,             vtc_flow_curve))
-    ((ConfigOptionFloats,              vtc_lookahead_s))
-    ((ConfigOptionFloats,              vtc_smoothing_s))
-    ((ConfigOptionFloats,              vtc_min_cmd_interval_s))
-    ((ConfigOptionFloats,              vtc_micro_adjust_interval_s))
-    ((ConfigOptionFloats,              vtc_heating_rate))
-    ((ConfigOptionFloats,              vtc_cooling_no_flow_rate))
-    ((ConfigOptionFloats,              vtc_cooling_flow_rate))
-    ((ConfigOptionFloats,              vtc_pid_overshoot))
-    ((ConfigOptionFloats,              vtc_settling_margin_s))
+
     //
     ((ConfigOptionFloat,               fan_kickstart))
     ((ConfigOptionBool,                fan_speedup_overhangs))
@@ -2411,6 +2394,35 @@ PRINT_CONFIG_CLASS_DEFINE(
     ((ConfigOptionFloats,   filament_dev_drying_softening_temperature))
     ((ConfigOptionFloats,   filament_dev_drying_cooling_temperature))
 )
+
+// Orca / CN3D: Volumetric Temperature Compensation (VTC) options in their own class, so
+// GCodeBaseConfig stays under MSVC's macro nesting limit (C1009).
+PRINT_CONFIG_CLASS_DEFINE_VIRTUAL(
+    GCodeVTCConfig,
+
+    // Orca / CN3D: Volumetric Temperature Compensation (VTC). Per-filament flow->temp
+    // mapping; per-extruder thermal model. Concept: Nadir @ CN3D.
+    ((ConfigOptionBools,               vtc_enabled))
+    ((ConfigOptionFloats,              vtc_slope_k))
+    ((ConfigOptionFloats,              vtc_ref_flow))
+    ((ConfigOptionFloats,              vtc_max_delta))
+    ((ConfigOptionFloats,              vtc_min_delta))
+    ((ConfigOptionStrings,             vtc_flow_mode))
+    ((ConfigOptionStrings,             vtc_flow_curve))
+    ((ConfigOptionFloats,              vtc_lookahead_s))
+    ((ConfigOptionFloats,              vtc_smoothing_s))
+    ((ConfigOptionFloats,              vtc_min_cmd_interval_s))
+    ((ConfigOptionFloats,              vtc_micro_adjust_interval_s))
+    ((ConfigOptionFloats,              vtc_heating_rate))
+    ((ConfigOptionFloats,              vtc_cooling_no_flow_rate))
+    ((ConfigOptionFloats,              vtc_cooling_flow_rate))
+    ((ConfigOptionFloats,              vtc_pid_overshoot))
+    ((ConfigOptionFloats,              vtc_settling_margin_s))
+    )
+
+PRINT_CONFIG_CLASS_DERIVED_DEFINE0_LESS(
+    GCodeConfig,
+    (GCodeBaseConfig, GCodeVTCConfig))
 
 // This object is mapped to Perl as Slic3r::Config::Print.
 PRINT_CONFIG_CLASS_DERIVED_DEFINE(
