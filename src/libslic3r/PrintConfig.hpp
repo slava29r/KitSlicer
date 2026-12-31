@@ -2602,8 +2602,6 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionFloat,              prime_tower_acceleration))
     ((ConfigOptionFloat,              prime_tower_feedrate_factor))
     ((ConfigOptionFloat,              prime_tower_ironing_speed))
-    ((ConfigOptionBool,               prime_tower_line_ironing))
-    ((ConfigOptionFloat,              prime_tower_line_width))
     ((ConfigOptionFloat,              prime_tower_ramming_line_width))
     ((ConfigOptionBool,               prime_tower_side_scrape))
     ((ConfigOptionFloat,              prime_tower_side_scrape_along_length))

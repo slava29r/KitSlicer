@@ -317,13 +317,6 @@ TEST_CASE("Rack hotends use their normal prime volume and configured tower geome
     config.set_deserialize_strict({
         { "layer_height", layer_height },
         { "initial_layer_print_height", layer_height },
-    const bool previous_bbl = GCodeProcessor::s_IsBBLPrinter;
-    const ScopeGuard restore_bbl([previous_bbl] { GCodeProcessor::s_IsBBLPrinter = previous_bbl; });
-
-    DynamicPrintConfig config = wipe_tower_toolchange_config("marlin");
-    config.set_deserialize_strict({
-        { "layer_height", 0.2 },
-        { "initial_layer_print_height", 0.2 },
         { "extruder_max_nozzle_count", "2" },
         { "handle_hotend_as_extruder", true },
         { "filament_prime_volume", "30,30" },
@@ -336,15 +329,11 @@ TEST_CASE("Rack hotends use their normal prime volume and configured tower geome
         { "prime_tower_skip_points", true },
         { "prime_tower_line_width", line_width },
         { "prime_tower_feedrate_factor", feedrate_factor },
-        { "prime_tower_width", 60. },
-        { "prime_tower_skip_points", true },
-        { "prime_tower_line_width", 0.8 },
         { "prime_tower_line_ironing", line_ironing },
         { "use_relative_e_distances", true },
     });
     Print print;
     print.set_machine(Machine::from_bambu_flag(true));
-    print.is_BBL_printer() = true;
     Model model;
     init_print({ cube(10) }, print, model, config);
     print.apply(model, config);
@@ -352,9 +341,6 @@ TEST_CASE("Rack hotends use their normal prime volume and configured tower geome
 
     const std::string wipe_tag = ";" + GCodeProcessor::Toolchange_Wipe_Tag + " CT0 FL0";
     const std::string wipe_end = ";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_End, true);
-    const std::string wipe_end = ";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_End);
-    constexpr double filament_area = PI * 1.75 * 1.75 / 4.;
-    constexpr double layer_height = 0.2;
     GCodeReader parser;
     parser.apply_config(config);
     bool in_wipe = false;
@@ -395,7 +381,6 @@ TEST_CASE("Rack hotends use their normal prime volume and configured tower geome
                         CHECK_THAT(line.new_F(reader), Catch::Matchers::WithinAbs(expected_feedrate, 1.));
                     }
                     ++wipe_lines;
-                    uses_configured_width |= std::abs(width - 0.8) < 0.005;
                 }
             } else if (!line.has_e() && raw.find(" F600") != std::string_view::npos)
                 has_ironing_move = true;
