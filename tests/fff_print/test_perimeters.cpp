@@ -2796,6 +2796,8 @@ std::vector<WallLine> wall_lines(const Layer &layer)
     }
     std::sort(lines.begin(), lines.end(), [](const WallLine &a, const WallLine &b) { return a.depth < b.depth; });
     return lines;
+}
+
 // The plastic of a layer as a share of what a solid layer takes.
 double solid_share(const Layer &layer)
 {
@@ -2962,14 +2964,9 @@ TEST_CASE("Regions with other alternate wall widths settings get walls of their 
     PrintRegionConfig changed = config;
     changed.alternate_wall_width.value = ! config.alternate_wall_width.value;
     CHECK_FALSE(Layer::is_perimeter_compatible(print, PrintRegion(config), PrintRegion(changed)));
-// A wedge goes through every thickness, and classic walls leave a gap wherever a whole number of them does not fit.
-TEST_CASE("AKD walls leave less to gap infill than classic ones", "[Perimeters]")
-    double sum = 0.;
-    for (const LayerRegion *region : layer.regions())
-        for (const Surface &surface : region->fill_surfaces.surfaces)
-            sum += unscaled(unscaled(surface.expolygon.area()));
-    return sum;
 }
+
+namespace {
 
 double gap_fill_length(const Layer &layer)
 {

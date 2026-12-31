@@ -9,6 +9,7 @@
 #include "libslic3r/Point.hpp"
 #include "libslic3r/libslic3r.h"
 #include "libslic3r/Arachne/utils/PolygonsSegmentIndex.hpp"
+#include "libslic3r/Geometry/VoronoiInt.hpp"
 #include "libslic3r/Geometry/VoronoiUtils.hpp"
 #include "libslic3r/Geometry/VoronoiUtilsCgal.hpp"
 #include "libslic3r/MultiMaterialSegmentation.hpp"
@@ -20,6 +21,15 @@ using VD                          = VoronoiDiagram;
 using PolygonsSegmentIndexConstIt = std::vector<Arachne::PolygonsSegmentIndex>::const_iterator;
 using LinesIt                     = Lines::iterator;
 using ColoredLinesConstIt         = ColoredLines::const_iterator;
+
+// Same as boost::polygon::construct_voronoi() for segments, with a faster big integer.
+template<typename SegmentIterator>
+static void build_voronoi_diagram(SegmentIterator segment_begin, SegmentIterator segment_end, VoronoiDiagram::voronoi_diagram_type &voronoi_diagram)
+{
+    VoronoiBuilder builder;
+    boost::polygon::insert(segment_begin, segment_end, &builder);
+    builder.construct(&voronoi_diagram);
+}
 
 // Explicit template instantiation.
 template void VoronoiDiagram::construct_voronoi(LinesIt, LinesIt, bool);

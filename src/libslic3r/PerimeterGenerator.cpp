@@ -853,6 +853,7 @@ bool PerimeterGenerator::swaps_wall_widths() const
     if (layer_id == object_config->raft_layers && config->only_one_wall_first_layer && has_bottom_shell_layers(*config))
         return false;
     return upper_slices != nullptr || ! (config->only_one_wall_top && has_top_shell_layers(*config));
+}
 
 // ORCA: tango_short_inner_walls - takes out the inner walls shorter than a length, except around holes and on top and bottom
 // surfaces. Infill behind them takes their place.
@@ -3620,8 +3621,6 @@ void PerimeterGenerator::process_arachne()
                     const Polygons inner_region        = to_polygons(offset_ex(reroute_over_top ? diff_ex(infill_contour, top_expolygons)
                                                                                                 : infill_contour,
                                                                               wall_0_inset));
-                    Arachne::WallToolPaths inner_wall_tool_paths(inner_region, inner_loop_number > 0 ? perimeter_spacing : innermost_perimeter_spacing, perimeter_spacing, coord_t(inner_loop_number + 1), 0, layer_height, input_params);
-                    std::vector<Arachne::VariableWidthLines> inner_perimeters = inner_wall_tool_paths.getToolPaths();
                     VariableWidthWalls inner_walls = generate_walls(inner_region, false, inner_loop_number + 1, 0, input_params);
                     std::vector<Arachne::VariableWidthLines> inner_perimeters = std::move(inner_walls.walls);
                     append(gaps, std::move(inner_walls.gaps));
