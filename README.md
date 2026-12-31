@@ -1,88 +1,54 @@
 <p align="center">
-  <img alt="OrcaSlicer logo" src="resources/images/OrcaSlicer.png" width="120">
+  <img alt="Kit Slicer logo" src="resources/images/KitSlicer_about.png" width="560">
 </p>
 
 <p align="center">
-  Based on <a href="https://github.com/OrcaSlicer/OrcaSlicer">OrcaSlicer</a> — open-source FFF slicer for Bambu, Prusa, Creality, Voron, and many others.<br>
-  Official site: <a href="https://www.orcaslicer.com/">orcaslicer.com</a> · <a href="https://discord.gg/P4VE9UY9gJ">Discord</a><br>
-  <sub>⚠️ Fake download sites exist (e.g. orca-slicer[.]com). Use <a href="https://www.orcaslicer.com/">orcaslicer.com</a> or <a href="https://github.com/OrcaSlicer/OrcaSlicer/releases">GitHub Releases</a> only.</sub>
+  <b>Kit Slicer</b> — based on <a href="https://github.com/OrcaSlicer/OrcaSlicer">Orca Slicer</a> — an open-source FFF slicer for Bambu, Prusa, Creality, Voron, and many others.<br>
+  Upstream: <a href="https://www.orcaslicer.com/">orcaslicer.com</a> · <a href="https://github.com/OrcaSlicer/OrcaSlicer/releases">Orca Slicer releases</a>
 </p>
 
 ---
 
-# OrcaSlicer mm-wave
+# Kit Slicer
 
-**Unofficial combo fork:** multimaterial / independent **prime towers** + **[Wave Overhangs](https://github.com/dennisklappe/OrcaSlicer-WaveOverhangs)**, rebased on current [OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) `main`.
+**Kit Slicer** gathers the most interesting ideas from the community into one simple, understandable, light and easy-to-start slicer. It keeps everything from **Orca Slicer** — the original, current upstream `main` — and is periodically rebased on it, so fixes and profiles keep flowing in.
 
-[![Download portable](https://img.shields.io/github/v/release/slava29r/OrcaSlicer?include_prereleases&label=Download%20mm-wave&style=for-the-badge)](https://github.com/slava29r/OrcaSlicer/releases/tag/v2.6.0-dev-mm-wave)
-[![Tower PR](https://img.shields.io/badge/upstream-PR%20%2315667-181717?style=for-the-badge&logo=github)](https://github.com/OrcaSlicer/OrcaSlicer/pull/15667)
+- **Multimaterial / independent prime towers** — each filament prints on its own material in the column (e.g. PLA core / PETG skin), so unlike plastics are not stacked in alternating layers. Independent Type 2 towers per filament group, positioned independently, with toolchange before travel to the next tower.
+- **Purge into brim** — reorganizes the first tower layer so purge and brim work together.
+- **Wave Overhangs** — ported from [dennisklappe/OrcaSlicer-WaveOverhangs](https://github.com/dennisklappe/OrcaSlicer-WaveOverhangs).
+- **Fine layers** — thinner outer-wall passes inside a layer (from [I-changed-a-thing/OrcaSlicer](https://github.com/I-changed-a-thing/OrcaSlicer), branch `fine-layers-preview`).
+- **Fuzzyficator** — native port of [TengerTechnologies/Fuzzyficator](https://github.com/TengerTechnologies/Fuzzyficator): Z-displacement of top surfaces, overhang bridges and shells.
+- **MCP** — native HTTP endpoint (port 13619, discovery `<datadir>/mcp/server.json`), `orca-slicer --mcp-stdio`, MaxEllis Python server and okets bridge, agent skills in `skills/`.
+
+[![Download portable](https://img.shields.io/github/v/release/slava29r/OrcaSlicer?include_prereleases&label=Download%20Kit%20Slicer&style=for-the-badge)](https://github.com/slava29r/OrcaSlicer/releases/tag/v2.6.0-dev-kit-slicer)
 [![Dev branch](https://img.shields.io/badge/branch-combo%2F2.6--mm--wave-blue?style=for-the-badge)](https://github.com/slava29r/OrcaSlicer/tree/combo/2.6-mm-wave)
 
-> **⚠️ Not an official OrcaSlicer release.** Experimental tower and grouping options; test on your printer before production prints.
+> **Not an official Orca Slicer release.** Experimental tower and grouping options; test on your printer before production prints. PR #15667 (tower work) was closed upstream as the scope grew too large for one PR — the work now continues here, split into many small PRs.
 
-## Why this fork
+## Credits — thank you
 
-On earlier printers (single-nozzle **Flashforge AD5M**, later multi-colour **AD5X** through one nozzle) I mostly **avoided** multi-material jobs — stock behavior was good enough for what I printed.
+Kit Slicer borrows from many people and projects. In no order:
 
-That changed with a **toolchanger** (**Flashforge Creator 5**): real multi-material became part of everyday printing, and the **prime tower** started to matter. The default tower felt **unstable** — easy to **lift off the bed**, **delaminate**, and waste purge volume on tall sparse layers. I began changing how the tower is built and where each filament purges.
-
-At the same time I relied on the “magic” of **[Wave Overhangs](https://github.com/dennisklappe/OrcaSlicer-WaveOverhangs)** and did not want to give them up. The goal of this repository is **both** in one tree that **tracks upstream OrcaSlicer** so fixes and profiles keep flowing in.
-
-### Зачем этот форк (кратко)
-
-Раньше на обычном принтере я почти не печатал мультиматериал. С **Creator 5 (toolchanger)** столкнулся с башней по‑настоящему: неустойчивость, отрыв от стола, расслоение — стал дорабатывать башню и группировку материалов. Параллельно хотел оставить **Wave Overhangs** и жить на актуальном **upstream** — получился этот combo-форк.
-
-## What is in the build
-
-| Area | What it does |
-|------|----------------|
-| **Multimaterial prime tower** | Each filament prints on **its own material** in the column (e.g. PLA core / PETG skin) so unlike plastics are not stacked in alternating layers. Upstream track: [PR #15667](https://github.com/OrcaSlicer/OrcaSlicer/pull/15667). Material tables: [PR #14495](https://github.com/OrcaSlicer/OrcaSlicer/pull/14495) by [@ianalexis](https://github.com/ianalexis). |
-| **Independent towers (alpha)** | Separate Type 2 tower **per filament group** on the bed; position towers independently; toolchange **before** travel to the next tower. Mutually exclusive with the column multimaterial tower. |
-| **Purge into brim** | Reorders the **first tower layer** so purge and brim work together ([before](https://github.com/slava29r/OrcaSlicer/releases/download/v2.6.0-dev-mm-wave/before.png) / [after](https://github.com/slava29r/OrcaSlicer/releases/download/v2.6.0-dev-mm-wave/after.png)). |
-| **Wave Overhangs** | Ported from [dennisklappe/OrcaSlicer-WaveOverhangs](https://github.com/dennisklappe/OrcaSlicer-WaveOverhangs) — report wave-algorithm issues **there**; combo/integration issues here or in #15667. |
-| **Upstream sync** | Development on [`combo/2.6-mm-wave`](https://github.com/slava29r/OrcaSlicer/tree/combo/2.6-mm-wave); periodic merges from [OrcaSlicer/OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer) `main`. |
-
-## Screenshots
-
-### Independent towers
-
-![Independent towers in the plater](https://github.com/slava29r/OrcaSlicer/releases/download/v2.5.0-dev-mm-wave/Independent_towers_accel.png)
-
-### Multimaterial column tower (on) vs stock alternating layers (off)
-
-| Multimaterial tower enabled | Stock tower behavior |
-|----------------------------|----------------------|
-| ![Multimaterial tower](https://github.com/slava29r/OrcaSlicer/releases/download/v2.5.0-dev-mm-wave/mmtower_on.png) | ![Stock tower](https://github.com/slava29r/OrcaSlicer/releases/download/v2.5.0-dev-mm-wave/mmtower_off.png) |
-
-![Tower settings in the UI](https://github.com/slava29r/OrcaSlicer/releases/download/v2.5.0-dev-mm-wave/2026-09-19_main.png)
-
-### Printed towers & material grouping
-
-![Printed tower](https://github.com/slava29r/OrcaSlicer/releases/download/v2.5.0-dev-mm-wave/printed_tower.jpg)
-![Compatibility grouping](https://github.com/slava29r/OrcaSlicer/releases/download/v2.5.0-dev-mm-wave/compability_towers.jpg)
-
-### Wave Overhangs
-
-Wave printing in this build follows [Dennis Klappe’s fork](https://github.com/dennisklappe/OrcaSlicer-WaveOverhangs) (algorithm, settings, and documentation). See that repository for examples and the parameter reference.
+- **Orca Slicer** team and community ([OrcaSlicer/OrcaSlicer](https://github.com/OrcaSlicer/OrcaSlicer)) — the base: calibration tools, wall/seam control, Klipper/PrusaLink, belt & IDEX, and the MCP server.
+- **Prusa Research / PrusaSlicer**, **Bambu Studio**, **SuperSlicer**, **CuraSlicer**, **Slic3r** (Alessandro Ranellucci and the RepRap community) — the tradition this work stands on.
+- **Dennis Klappe** ([dennisklappe/OrcaSlicer-WaveOverhangs](https://github.com/dennisklappe/OrcaSlicer-WaveOverhangs)) — Wave Overhangs algorithm and documentation.
+- **Edna (Ednaordinary)** — upstream Wave Overhangs port to Orca Slicer.
+- **I-changed-a-thing** ([I-changed-a-thing/OrcaSlicer](https://github.com/I-changed-a-thing/OrcaSlicer)) — fine layers.
+- **TengerTechnologies** ([TengerTechnologies/Fuzzyficator](https://github.com/TengerTechnologies/Fuzzyficator)) — Fuzzyficator (Python postprocessing, ported natively into `GCode`).
+- **MaxEllis** ([MaxEllis/orcaslicer-mcp](https://github.com/MaxEllis/orcaslicer-mcp), PyPI `orcaslicer-mcp`) — MCP server, plugin, knowledge/physics checks.
+- **okets** ([okets/OrcaMCP](https://github.com/okets/OrcaMCP)) — MCP bridge and tool manifest.
+- **ianalexis** — material tables (upstream PR #14495).
 
 ## Download
 
-Windows portable builds: **[Releases → v2.6.0-dev-mm-wave](https://github.com/slava29r/OrcaSlicer/releases/tag/v2.6.0-dev-mm-wave)**.
+Windows portable builds: **[Releases → v2.6.0-dev-kit-slicer](https://github.com/slava29r/OrcaSlicer/releases/tag/v2.6.0-dev-kit-slicer)**.
 
-Run **`OrcaSlicer_portable.bat`** so profiles stay in the `data` folder next to the executable (see release notes). Version string in the app: **2.6.0 MMWAVE** (fork marker).
+Run **`KitSlicer_portable.bat`** so profiles stay in the `data` folder next to the executable (see release notes). Version string in the app: **2.6.0-dev** (G-code marker: `2.6.0-MMWAVE`).
 
-## Branches in this repository
+## Branches
 
 - **`combo/2.6-mm-wave`** — active mm-wave development (default branch for this fork).
-- **`feature/multimaterial-prime-tower`** — same commits, head of [PR #15667](https://github.com/OrcaSlicer/OrcaSlicer/pull/15667).
-- **`main`** — periodic fast-forward to upstream `main` (vanilla OrcaSlicer without mm-wave features).
-
----
-
-## Upstream OrcaSlicer (reference)
-
-This fork inherits the full upstream feature set (calibration tools, tree supports, Klipper/PrusaLink, belt & IDEX modes, and so on). For **official installers**, the **[settings wiki](https://www.orcaslicer.com/wiki)**, **build instructions**, release notes, sponsors, and license details, see the upstream repository:
-
-**[OrcaSlicer/OrcaSlicer → README](https://github.com/OrcaSlicer/OrcaSlicer/blob/main/README.md)** · [Releases](https://github.com/OrcaSlicer/OrcaSlicer/releases/latest) · [How to build](https://www.orcaslicer.com/wiki/how_to_build)
+- **`feature/multimaterial-prime-tower`** — tower commits, head of upstream PR #15667 (closed, see above).
+- **`main`** — periodic fast-forward to upstream `main` (vanilla Orca Slicer without mm-wave features).
 
 License: **AGPL-3.0** (same as upstream). Optional Bambu networking plugin uses non-free Bambu libraries.
