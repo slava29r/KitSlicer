@@ -21,7 +21,7 @@
 - **MCP** — native HTTP endpoint (port 13619, discovery `<datadir>/mcp/server.json`), `orca-slicer --mcp-stdio`, MaxEllis Python server and okets bridge, agent skills in `skills/`.
 
 [![Download portable](https://img.shields.io/github/v/release/slava29r/KitSlicer?include_prereleases&label=Download%20Kit%20Slicer&style=for-the-badge)](https://github.com/slava29r/KitSlicer/releases/tag/v2.6.0-dev-kit-slicer)
-[![Dev branch](https://img.shields.io/badge/branch-combo%2F2.6--mm--wave-blue?style=for-the-badge)](https://github.com/slava29r/KitSlicer/tree/combo/2.6-mm-wave)
+[![Branch](https://img.shields.io/badge/branch-main-blue?style=for-the-badge)](https://github.com/slava29r/KitSlicer/tree/main)
 
 > **Not an official Orca Slicer release.** Experimental tower and grouping options; test on your printer before production prints. PR #15667 (tower work) was closed upstream as the scope grew too large for one PR — the work now continues here, split into many small PRs.
 
@@ -45,10 +45,30 @@ Windows portable builds: **[Releases → v2.6.0-dev-kit-slicer](https://github.c
 
 Run **`KitSlicer_portable.bat`** so profiles stay in the `data` folder next to the executable (see release notes). Version string in the app: **2.6.0-dev** (G-code marker: `2.6.0-MMWAVE`).
 
-## Branches
+## Why Kit?
 
-- **`combo/2.6-mm-wave`** — active mm-wave development (default branch for this fork).
-- **`feature/multimaterial-prime-tower`** — tower commits, head of upstream PR #15667 (closed, see above).
-- **`main`** — periodic fast-forward to upstream `main` (vanilla Orca Slicer without mm-wave features).
+<p align="center">
+  <img alt="Kit — a cat-whale, assembled from different parts" src="resources/images/Kit_catokit.png" width="700">
+</p>
+
+**Russian:**
+
+Почему *Kit*? Это игра слов на языке автора:
+
+- *kit* — это кот.
+- *kit* — это кит.
+- *kit* — это KIT: набор, собранный из разных частей.
+
+На логотипе — милый котик-мутант, такой же сборный из разных частей, как и эта сборка: голова и лапы кота, хвост — плавник кита, бирюзовые вставки — цвет `Kit` `#00ACB2`.
+
+**English:**
+
+Why *Kit*? It is a wordplay in the author's language:
+
+- *kit* is a cat.
+- *kit* is a whale.
+- *kit* is a KIT — a set assembled from different parts.
+
+The logo shows a cute cat-whale mutant, just like this build: a cat's head and paws, a whale's fluke for a tail, and the teal `#00ACB2` accents of `Kit`.
 
 License: **AGPL-3.0** (same as upstream). Optional Bambu networking plugin uses non-free Bambu libraries.
