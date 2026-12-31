@@ -2962,7 +2962,8 @@ void PrintObject::detect_surfaces_type()
         m_print->throw_if_canceled();
     }
 
-    // === ORCA: Wave-overhang shadow computation ========================================    {
+    // === ORCA: Wave-overhang shadow computation ========================================
+    {
         bool any_wave = false;
         int  max_floor_layers = 0;
         int  max_bottom_shell_layers = 0;
@@ -3029,7 +3030,8 @@ void PrintObject::detect_surfaces_type()
     m_typed_slices = true;
 }
 
-// === ORCA: Authoritative wave-overhang floor-layer pass ================================void PrintObject::apply_wave_overhang_floor_layer_authority()
+// === ORCA: Authoritative wave-overhang floor-layer pass ================================
+void PrintObject::apply_wave_overhang_floor_layer_authority()
 {
     bool any_wave = false;
     for (size_t region_id = 0; region_id < this->num_printing_regions(); ++ region_id)
@@ -3105,7 +3107,8 @@ void PrintObject::detect_surfaces_type()
     }
 }
 
-// === ORCA: Wave-overhang bridge suppression =============================================void PrintObject::apply_wave_overhang_bridge_suppression()
+// === ORCA: Wave-overhang bridge suppression =============================================
+void PrintObject::apply_wave_overhang_bridge_suppression()
 {
     bool any = false;
     for (size_t region_id = 0; region_id < this->num_printing_regions(); ++ region_id) {
@@ -4961,7 +4964,8 @@ void PrintObject::bridge_over_infill()
         }
     });
     
-    // ===============================================================================================================================    // === ORCA: Create a second internal bridge layer above the first bridge layer. =================================================    // ===============================================================================================================================    if ( this->m_config.enable_extra_bridge_layer == eblApplyToAll || this->m_config.enable_extra_bridge_layer == eblInternalBridgeOnly) {
+    // ===============================================================================================================================    // === ORCA: Create a second internal bridge layer above the first bridge layer. =================================================    // ===============================================================================================================================
+    if ( this->m_config.enable_extra_bridge_layer == eblApplyToAll || this->m_config.enable_extra_bridge_layer == eblInternalBridgeOnly) {
         // ORCA: Two-phase to eliminate the same data race as the external-bridge
         // pass in detect_surfaces_type().
         //
@@ -5108,7 +5112,8 @@ void PrintObject::bridge_over_infill()
             }
         }); // end parallel_for
         
-        // ==========================================================================================================        // === ORCA: Interim workaround - for now the new stSecondInternalBridge surfaces are re-classified  ========        // === back to an internal bridge. As a starting point, this improves bridging reliability as it extrudes ===        // === two external bridge layers. However, TODO: Implement a new surface type throughout the codebase ======        // ==========================================================================================================        for (size_t lidx = 0; lidx < this->layers().size(); ++lidx) {
+        // ==========================================================================================================        // === ORCA: Interim workaround - for now the new stSecondInternalBridge surfaces are re-classified  ========        // === back to an internal bridge. As a starting point, this improves bridging reliability as it extrudes ===        // === two external bridge layers. However, TODO: Implement a new surface type throughout the codebase ======        // ==========================================================================================================
+        for (size_t lidx = 0; lidx < this->layers().size(); ++lidx) {
             Layer* layer = this->get_layer(lidx);
             for (LayerRegion* region : layer->regions()) {
                 for (Surface &surf : region->fill_surfaces.surfaces) {

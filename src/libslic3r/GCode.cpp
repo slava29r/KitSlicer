@@ -7656,6 +7656,7 @@ LayerResult GCode::process_layer(
                     obj_ironing.support = &support_layer.support_fills;
                     // The erIroning role makes extrude_support() emit only the ironing pass for this group.
                     obj_ironing.support_extrusion_role = erIroning;
+                }
                 std::set<unsigned int> purge_support_tools;
                 if (print.config().purge_into_inner_walls)
                     for_each_extrusion_leaf(support_layer.support_fills, [&](const ExtrusionEntity &entity) {
@@ -8284,8 +8285,6 @@ LayerResult GCode::process_layer(
                     bool is_overridden = support_extrusion_role == erSupportMaterialInterface ? support_intf_overridden
                                        : support_extrusion_role == erIroning                 ? false
                                        :                                                        support_overridden;
-                    if (is_overridden == (print_wipe_extrusions != 0)) {
-                    bool is_overridden = support_extrusion_role == erSupportMaterialInterface ? support_intf_overridden : support_overridden;
                     if (instance_to_print.object_by_extruder.support_purge_extruders) {
                         gcode += this->extrude_purge_support(instance_to_print.object_by_extruder, wiping_extrusions,
                             *layer_to_print.original_object, instance_to_print.instance_id, extruder_id, print_wipe_extrusions != 0);
@@ -8786,19 +8785,15 @@ LayerResult GCode::process_layer(
                         m_nominal_z = obj_sub_z;
                         m_need_change_layer_lift_z = true;
                     }
-                    ExtrusionRole support_role = instance_to_print.object_by_extruder.support_extrusion_role;
-                    gcode += this->extrude_support(*instance_to_print.object_by_extruder.support, support_role);
-                    // Ironing goes last (Orca names this role erIroning, not erSupportIroning). A dedicated
-                    // ironing group (role erIroning) already emitted it above.
-                    if (instance_to_print.object_by_extruder.prints_ironing)
-                        gcode += this->extrude_support(*instance_to_print.object_by_extruder.support, erIroning);
                     if (instance_to_print.object_by_extruder.support_purge_extruders) {
                         gcode += this->extrude_purge_support(instance_to_print.object_by_extruder, layer_tools.wiping_extrusions(),
                             *layers[instance_to_print.layer_id].original_object, instance_to_print.instance_id, extruder_id, false);
                     } else {
                         ExtrusionRole support_role = instance_to_print.object_by_extruder.support_extrusion_role;
                         gcode += this->extrude_support(*instance_to_print.object_by_extruder.support, support_role);
-                        if (support_role == erMixed || support_role == erSupportMaterialInterface)
+                        // Ironing goes last (Orca names this role erIroning, not erSupportIroning). A dedicated
+                        // ironing group (role erIroning) already emitted it above.
+                        if (instance_to_print.object_by_extruder.prints_ironing || support_role == erMixed || support_role == erSupportMaterialInterface)
                             gcode += this->extrude_support(*instance_to_print.object_by_extruder.support, erIroning);
                     }
                 }
@@ -9771,6 +9766,21 @@ std::string GCode::extrude_path(const ExtrusionPath& path, const std::string& de
     return gcode;
 }
 
+// Orca: overhanging segments share one role on every wall, so the wall index decides where it is set.
+static bool is_outer_wall(const ExtrusionEntity &wall)
+{
+    if (wall.inset_idx >= 0)
+        return wall.inset_idx == 0;
+    const ExtrusionPaths *paths = nullptr;
+    if (const auto *loop = dynamic_cast<const ExtrusionLoop *>(&wall))
+        paths = &loop->paths;
+    else if (const auto *multipath = dynamic_cast<const ExtrusionMultiPath *>(&wall))
+        paths = &multipath->paths;
+    if (paths == nullptr)
+        return wall.role() == erExternalPerimeter;
+    return std::any_of(paths->begin(), paths->end(), [](const ExtrusionPath &path) { return path.role() == erExternalPerimeter; });
+}
+
 // Extrude perimeters: Decide where to put seams (hide or align seams).
 std::string GCode::extrude_perimeters(const Print &print, const std::vector<ObjectByExtruder::Island::Region> &by_region,
                                      bool is_first_layer, bool is_infill_first, bool unsupported_loops_only, bool purge_walls)
@@ -9813,6 +9823,7 @@ std::string GCode::extrude_perimeters(const Print &print, const std::vector<Obje
             for (const ExtrusionEntity* ee : region.perimeters) {
                 if (defer_unsupported && waits_for_infill(ee) != unsupported_loops_only)
                     continue;
+                const size_t size_before = gcode.size();
                 gcode += this->extrude_entity(*ee, "perimeter", -1., region.perimeters,
                                              wipe_support ? &*wipe_support : nullptr);
                 // Orca: set once the whole wall is down, so a gap between its paths is not a travel off it.
