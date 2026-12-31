@@ -1011,6 +1011,8 @@ private:
             float nozzle_change_length{0};
 			// BBS
 			float purge_volume;
+            bool skip_ramming = false;
+            bool ramming_only = false;
             ToolChange(size_t old, size_t newtool, float depth=0.f, float ramming_depth=0.f, float fwl=0.f, float wv=0.f, float wl = 0, float pv = 0)
 				: old_tool{ old }, new_tool{ newtool }, required_depth{ depth }, ramming_depth{ ramming_depth }, first_wipe_line{ fwl }, wipe_volume{ wv }, wipe_length{ wl }, purge_volume{ pv } {}
 		};

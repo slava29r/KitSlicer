@@ -1790,11 +1790,6 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         }
 
         Vec2f wipe_tower_offset   = tcr.priming ? Vec2f::Zero() : Vec2f(tower_pos + Eigen::Rotation2Df(alpha) * m_rib_offset);
-            start_pos = transform_wt2_pt(start_pos + tcr.column_offset);
-            end_pos   = transform_wt2_pt(end_pos + tcr.column_offset);
-        }
-
-        Vec2f wipe_tower_offset   = tcr.priming ? Vec2f::Zero() : Vec2f(m_wipe_tower_pos + Eigen::Rotation2Df(alpha) * (m_rib_offset + tcr.column_offset));
         float wipe_tower_rotation = tcr.priming ? 0.f : alpha;
         Vec2f plate_origin_2d(m_plate_origin(0), m_plate_origin(1));
 
@@ -2163,7 +2158,6 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
             gcodegen.m_wipe.reset_path();
             for (const Vec2f& wipe_pt : tcr.wipe_path)
                 gcodegen.m_wipe.path.points.emplace_back(wipe_tower_point_to_object_point(gcodegen, transform_wt2_pt(wipe_pt, tower_pos) + plate_origin_2d));
-                gcodegen.m_wipe.path.points.emplace_back(wipe_tower_point_to_object_point(gcodegen, transform_wt2_pt(wipe_pt + tcr.column_offset) + plate_origin_2d));
         }
 
         // Let the planner know we are traveling between objects.

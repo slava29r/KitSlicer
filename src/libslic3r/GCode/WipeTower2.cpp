@@ -1497,10 +1497,6 @@ WipeTower::ToolChangeResult WipeTower2::tool_change(size_t tool, bool print_shel
         const bool purged_in_brim = purge_layer && extrude_purge_brim_for_tool(writer, tool);
         if (!purged_in_brim && !purge_layer)
             toolchange_Wipe(writer, cleaning_box, wipe_volume, interface_layer, false, fill_box);     // Wipe the newly loaded filament until the end of the assigned wipe area.
-        if (interface_layer) {
-            int interface_temp = m_filpar[tool].interface_print_temperature;
-            if (!m_enable_tower_interface_cooldown_during_tower && interface_temp > 0 && interface_temp != base_temp)
-                writer.set_extruder_temp(base_temp, false, {}, m_gcode_flavor != gcfKlipper); // on Klipper M400 would stall the head over the tower
         if (!ramming_only) {
             // Wait-at-tower target: the interface temp when an interface boost applies on this layer,
             // otherwise the print temp (nozzle_temperature == 0 means "use the first layer temp").
@@ -2838,20 +2834,14 @@ WipeTower2::WipeTowerInfo::ToolChange WipeTower2::set_toolchange(size_t old_tool
     const float new_pw = perimeter_width_for(new_tool);
 
     float width = m_wipe_tower_width - 3*m_perimeter_width;
-    ToolChangePlan change;
-    change.wipe_volume = wipe_volume;
-    change.ramming.volume = (m_semm ? 0.25f : m_filpar[old_tool].multitool_ramming_time) * std::accumulate(m_filpar[old_tool].ramming_speed.begin(), m_filpar[old_tool].ramming_speed.end(), 0.f);
-    change.ramming.line_width_ratio = m_filpar[old_tool].ramming_line_width_multiplicator;
-    change.ramming.step_ratio = m_filpar[old_tool].ramming_step_multiplicator;
-    // Orca: Reserve ramming depth only when toolchange_Unload() will actually ram,
-    // otherwise the unprinted reservation leaves blank bands between the purge boxes.
-    change.ramming.enabled = tool_ramming_enabled(old_tool);
+	float length_to_extrude = volume_to_length((m_semm ? 0.25f : m_filpar[old_tool].multitool_ramming_time) * std::accumulate(m_filpar[old_tool].ramming_speed.begin(), m_filpar[old_tool].ramming_speed.end(), 0.f),
+										old_pw * m_filpar[old_tool].ramming_line_width_multiplicator,
+										layer_height);
     const bool do_ramming = !skip_ramming && ((m_semm && m_enable_filament_ramming) || m_filpar[old_tool].multitool_ramming);
     // Orca: with the gap wall on a multi-tool printer the ram band is quantized up to
     // the whole reserved rows and the wipe restarts at the left-edge boundary on a
     // fresh row below it (BBL parity: the old-tool purge is whole rows and the wipe
     // always starts at the box corner, where the entry scrub runs).
-    change.ramming.wipe_on_new_row = boundary_wipe_start_enabled(old_tool);
     const bool boundary_wipe_start = do_ramming && !m_semm && m_use_gap_wall;
     float ramming_depth = do_ramming ? ((int(length_to_extrude / width) + 1) * (old_pw * m_filpar[old_tool].ramming_line_width_multiplicator * m_filpar[old_tool].ramming_step_multiplicator) * m_extra_spacing_ramming) : 0;
     // first_wipe_line rides for free on the last (partially used) ramming row, which
@@ -2871,9 +2861,6 @@ WipeTower2::WipeTowerInfo::ToolChange WipeTower2::set_toolchange(size_t old_tool
     // ORCA: and first-layer purge segments do not leave visible gaps.
     const float planning_spacing = first_layer_plan ? m_extra_flow : m_extra_spacing_wipe;
 
-    const ToolChangeDepth depth = get_tool_change_depth(change, layer_height, old_pw, new_pw, m_extra_flow, m_extra_spacing_ramming, planning_spacing, width);
-
-	return WipeTowerInfo::ToolChange(old_tool, new_tool, depth.ramming + depth.wiping, depth.ramming, depth.first_wipe_line, wipe_volume);
     float wiping_depth = ramming_only ? 0.f : get_wipe_depth(wipe_volume - first_wipe_volume, layer_height, new_pw, m_extra_flow, planning_spacing, width);
 
 	WipeTowerInfo::ToolChange change(old_tool, new_tool, ramming_depth + wiping_depth, ramming_depth, first_wipe_line, wipe_volume);
@@ -3509,6 +3496,8 @@ void WipeTower2::mm_generate_layer(const WipeTowerInfo& layer, std::vector<WipeT
         layer_result.front() = merge_tcr(incoming_region, layer_result.front(), m_filpar, m_use_firmware_retraction);
         layer_result.front().force_travel = true;
     }
+}
+
 // Give each physical deposition schedule a disjoint footprint. Combining a
 // shared layer would otherwise force a fine nozzle to print the coarse tool's
 // height, or make the coarse tool over-extrude over already deposited material.
@@ -3590,14 +3579,18 @@ void WipeTower2::generate_tool_columns(std::vector<std::vector<WipeTower::ToolCh
         column_y += float(bbox.size().y());
         width = std::max(width, float(bbox.size().x()));
         tower_height = std::max(tower_height, column.get_wipe_tower_height());
-        for (size_t band = 0; band < generated.size(); ++band)
+        for (size_t band = 0; band < generated.size(); ++band) {
             for (size_t change = 0; change < generated[band].size(); ++change) {
-                const auto [layer, index] = destinations[band][change];
+                // mm_generate_layer may produce several results for one planned
+                // tool change (incoming + new filament); all of them belong to
+                // the same destination, so clamp to the last destination.
+                const auto [layer, index] = destinations[band][std::min(change, destinations[band].size() - 1)];
                 auto &segment = generated[band][change];
                 segment.column_offset = offset;
                 segment.independent_column = true;
                 result[layer][index].segments.push_back(std::move(segment));
             }
+        }
         for (size_t filament = 0; filament < m_filpar.size(); ++filament)
             m_used_filament_length[filament] += column.m_used_filament_length[filament];
         for (const auto &[layer, index] : visits[tool])
