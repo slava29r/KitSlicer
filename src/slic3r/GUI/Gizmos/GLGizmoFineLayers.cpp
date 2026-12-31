@@ -123,7 +123,10 @@ void GLGizmoFineLayers::set_target_option(const std::string &opt_key, double val
 
 void GLGizmoFineLayers::update_from_model_object(bool first_update)
 {
-    if (const ModelObject *mo = m_c->selection_info()->model_object(); first_update && mo != nullptr) {
+    // selection_info() can be nullptr when the selection data was released.
+    const CommonGizmosDataObjects::SelectionInfo *sel_info = m_c->selection_info();
+    const ModelObject *mo = sel_info ? sel_info->model_object() : nullptr;
+    if (first_update && mo != nullptr) {
         // Opened from the toolbar: keep the fine layer modifier chosen in the object list, else continue with the last
         // one of the object, or start a new one.
         const ModelVolume *current = target(*mo);
@@ -137,7 +140,7 @@ void GLGizmoFineLayers::update_from_model_object(bool first_update)
     GLGizmoPaintedModifier::update_from_model_object(false);
     m_heat_map_dirty = true;
     // The sliders show the values of the fine layer modifier being painted.
-    if (const ModelObject *mo = m_c->selection_info()->model_object(); mo != nullptr)
+    if (mo != nullptr)
         if (const ModelVolume *current = target(*mo); current != nullptr && is_fine_layer_modifier(*current)) {
             m_pass_height = float(current->config.opt_float("fine_layer_height"));
             m_flow_ratio  = current->config.has("fine_layer_flow_ratio") ? float(current->config.opt_float("fine_layer_flow_ratio")) : 1.f;

@@ -361,7 +361,11 @@ void GLGizmoPaintedModifier::update_from_model_object(bool first_update)
 
     m_triangle_selectors.clear();
     m_target_mesh_id = -1;
-    ModelObject *mo = m_c->selection_info()->model_object();
+    // selection_info() returns nullptr when the selection data was released
+    // (e.g. by a scene reload during add_painted_modifier); dereferencing it
+    // unguarded was the Apply suggestion crash on a fresh painted modifier.
+    const CommonGizmosDataObjects::SelectionInfo *sel_info = m_c->selection_info();
+    ModelObject *mo = sel_info ? sel_info->model_object() : nullptr;
     if (mo == nullptr)
         return;
     mo->sync_painted_modifiers();
