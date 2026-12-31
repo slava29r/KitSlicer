@@ -37,7 +37,7 @@ Kit Slicer borrows from many people and projects. In no order:
 - **TengerTechnologies** ([TengerTechnologies/Fuzzyficator](https://github.com/TengerTechnologies/Fuzzyficator)) — Fuzzyficator (Python postprocessing, ported natively into `GCode`).
 - **MaxEllis** ([MaxEllis/orcaslicer-mcp](https://github.com/MaxEllis/orcaslicer-mcp), PyPI `orcaslicer-mcp`) — MCP server, plugin, knowledge/physics checks.
 - **okets** ([okets/OrcaMCP](https://github.com/okets/OrcaMCP)) — MCP bridge and tool manifest.
-- **ianalexis** — material tables (upstream PR #14495).
+- **ianalexis** — material tables ([upstream PR #14495](https://github.com/OrcaSlicer/OrcaSlicer/pull/14495)).
 
 ## Download
 
