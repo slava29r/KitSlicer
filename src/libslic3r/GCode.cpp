@@ -8318,6 +8318,7 @@ LayerResult GCode::process_layer(
                                                                        "support ironing unretract");
                             }
                         }
+                        }
                     }
 
                     m_layer = layer_to_print.layer();
