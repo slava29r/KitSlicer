@@ -489,6 +489,13 @@ public:
     // SoftFever
     // True from the flow-rate calibration until other files are loaded, like the print's calibration mode
     bool is_flowrate_calib() const;
+    void calib_temp(const Calib_Params& params, Ops::Prompts prompts = Ops::Prompts::Ask);
+    void calib_max_vol_speed(const Calib_Params& params, Ops::Prompts prompts = Ops::Prompts::Ask);
+    void calib_retraction(const Calib_Params& params, Ops::Prompts prompts = Ops::Prompts::Ask);
+    void calib_VFA(const Calib_Params& params, Ops::Prompts prompts = Ops::Prompts::Ask);
+    void calib_input_shaping_freq(const Calib_Params& params, Ops::Prompts prompts = Ops::Prompts::Ask);
+    void calib_input_shaping_damp(const Calib_Params& params, Ops::Prompts prompts = Ops::Prompts::Ask);
+    void Calib_Cornering(const Calib_Params& params, Ops::Prompts prompts = Ops::Prompts::Ask);
     // Clears the flow-rate test state that lives outside the project.
     void clear_calibration_state();
     // Loads the filament a calibration prints with into the filament tab, so the test edits its settings.
@@ -499,6 +506,7 @@ public:
     void _calib_set_active_print_params(const Calib_Params& params);
     // Marks or clears the project as the flow-rate calibration test.
     void _calib_set_flowrate_state(bool enabled);
+    void _calib_apply_belt_mode();
     void cut_horizontal(size_t obj_idx, size_t instance_idx, double z, ModelObjectCutAttributes attributes);
 
     BuildVolume_Type get_build_volume_type() const;

@@ -1,4 +1,5 @@
 #include "Plater.hpp"
+#include "CalibrationBuiltinsHelpers.hpp"
 #include "LazyPage.hpp"
 #include "../Utils/NetworkAgent.hpp"
 #include "IPrinterAgent.hpp"
@@ -409,46 +410,6 @@ static std::string get_diameter_string(float diameter)
         if (s.back() == '.') s += '0';        // Ensure "1." → "1.0"
     }
     return s;
-}
-
-template <typename T, typename OptionType>
-static void set_config_values(DynamicPrintConfig *config, const std::string &key, T value)
-{
-    auto config_opt = config->option<OptionType>(key);
-    if (config_opt) {
-        for (size_t i = 0; i < config_opt->values.size(); ++i) {
-            config_opt->values[i] = value;
-        }
-    }
-    else {
-        BOOST_LOG_TRIVIAL(info) << "set_config_values: the key" << key << "is empty.";
-    }
-}
-
-// Orca: a calibration print sets pressure advance explicitly to 0 on each extruder variant that
-// has it disabled, so the value stored in the printer does not skew the result. Variants with
-// pressure advance enabled keep their own value.
-static void zero_pressure_advance_where_disabled(DynamicPrintConfig *filament_config)
-{
-    auto enable_pa   = filament_config->option<ConfigOptionBools>("enable_pressure_advance");
-    auto pa          = filament_config->option<ConfigOptionFloats>("pressure_advance");
-    auto adaptive_pa = filament_config->option<ConfigOptionBools>("adaptive_pressure_advance");
-    if (!enable_pa || !pa || !adaptive_pa || pa->empty() || adaptive_pa->empty())
-        return;
-    // All variant keys share the variant count; widen a short one rather than index past it. Pressure advance and
-    // adaptive pressure advance hold a value per variant and nozzle diameter.
-    const size_t nozzles = nozzle_variant_count(*filament_config);
-    if (pa->size() < enable_pa->size() * nozzles)
-        pa->resize(enable_pa->size() * nozzles);
-    if (adaptive_pa->size() < enable_pa->size() * nozzles)
-        adaptive_pa->resize(enable_pa->size() * nozzles);
-    for (size_t variant = 0; variant < enable_pa->size(); ++variant) {
-        if (enable_pa->get_at(variant))
-            continue;
-        enable_pa->values[variant]   = true;
-        std::fill(pa->values.begin() + variant * nozzles, pa->values.begin() + (variant + 1) * nozzles, 0.0);
-        std::fill(adaptive_pa->values.begin() + variant * nozzles, adaptive_pa->values.begin() + (variant + 1) * nozzles, false);
-    }
 }
 
 bool Plater::has_illegal_filename_characters(const wxString& wxs_name)
@@ -17978,6 +17939,11 @@ void Plater::_calib_set_active_print_params(const Calib_Params& params)
 void Plater::_calib_set_flowrate_state(bool enabled)
 {
     p->m_flowrate_calib = enabled;
+}
+
+void Plater::_calib_apply_belt_mode()
+{
+    apply_belt_mode(*this);
 }
 
 void Plater::calib_max_vol_speed(const Calib_Params& params, Ops::Prompts prompts)
