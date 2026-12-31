@@ -89,4 +89,15 @@ endif ()
 # ---- CTest integration ------------------------------------------------------
 set_property(TARGET ${_TEST_NAME}_tests PROPERTY FOLDER "tests")
 orcaslicer_copy_test_dlls()
+if (WIN32)
+    # liborca_slice_core pulls libslic3r_gui/pybind11, which loads python312.dll
+    # at startup; orcaslicer_copy_test_dlls() does not stage it.
+    add_custom_command(TARGET ${_TEST_NAME}_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_PREFIX_PATH}/libpython/python312.dll"
+            "$<TARGET_FILE_DIR:${_TEST_NAME}_tests>/python312.dll"
+        COMMENT "Copying Python runtime for slice_core tests"
+        VERBATIM
+    )
+endif ()
 catch_discover_tests(${_TEST_NAME}_tests)

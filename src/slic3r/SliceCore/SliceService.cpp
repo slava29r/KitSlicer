@@ -453,12 +453,12 @@ SliceResult SliceService::run(const SliceRequest &req)
                     plate_cfg.opt_string("printer_model", /*create=*/true);
                 const bool is_bbl_vendor_preset =
                     (printer_model.compare(0, 9, "Bambu Lab") == 0);
-                print->is_BBL_printer() = is_bbl_vendor_preset;
+                print->set_machine(Slic3r::Machine::from_bambu_flag(is_bbl_vendor_preset));
             }
 
             // Validate before slicing (catches incompatible params). OrcaSlicer.cpp:6110.
-            StringObjectException warning;
-            StringObjectException err = print->validate(&warning);
+            std::vector<StringObjectException> warnings;
+            StringObjectException err = print->validate(&warnings);
             if (!err.string.empty()) {
                 result.exit_code = CLI_SLICING_ERROR;
                 result.error     = "plate " + std::to_string(index + 1) +
