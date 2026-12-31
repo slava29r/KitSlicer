@@ -3417,6 +3417,8 @@ TEST_CASE("Each tower type refuses an object at its own rib offset clearance", "
         { "type2", 65.0, false }, { "type2", 66.5, true } }));
     CAPTURE(type, y);
     CHECK(rib_clearance_refuses_object_at(type.c_str(), y) == refused);
+}
+
 // Compare the planner output and the exported tower blocks, including tool-change
 // macros and coordinate transforms. Equal explicit heights must take the ordinary
 // path for both tower implementations.
@@ -3454,8 +3456,8 @@ static std::pair<std::string, std::string> shared_height_tower_gcode(
         for (const auto &part : layer) raw << part.gcode;
     if (tower.final_purge) raw << tower.final_purge->gcode;
     std::ostringstream emitted;
-    const std::string start = ";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_Start);
-    const std::string end = ";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_End);
+    const std::string start = ";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_Start, false);
+    const std::string end = ";" + GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_End, false);
     size_t count = 0;
     for (size_t pos = 0; (pos = output.find(start, pos)) != std::string::npos;) {
         const size_t last = output.find(end, pos);
