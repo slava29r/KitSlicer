@@ -2148,8 +2148,6 @@ void MappingContainer::doRender(wxDC& dc)
         const double radius = FromDIP(3);
         const int    border = FromDIP(1);
     if (m_slots_num > 4) {
-        // Same frame as ams_mapping_container_4.svg: grey border, grey label strip at the bottom.
-    if (m_slots_num > 4) {
         // The container artwork is a fixed 4-slot bitmap; draw the same frame (grey border with
         // a grey label strip at the bottom) at the wider size instead of clipping or stretching it.
         const wxSize size = GetSize();
