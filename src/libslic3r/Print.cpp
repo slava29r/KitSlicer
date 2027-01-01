@@ -2791,10 +2791,6 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
         }
     }
 
-    // extruders includes the wipe tower. Add plate tool changes that match ToolOrdering's mode,
-    // sequence and index conditions, then expand mixed slots. Layers do not exist yet here, so
-    // a change stored above the final printed layer can still be included.
-    auto used_filaments = [this, &extruders]() {
     // Orca: validate the dedicated filament path before grouping can fall back to
     // a different nozzle. Other printers keep their existing diameter behaviour.
     // Variant availability is metadata in the full config, not the static slicing config.
@@ -2819,11 +2815,13 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
         }
     }
 
+    // extruders includes the wipe tower. Add plate tool changes that match ToolOrdering's mode,
+    // sequence and index conditions, then expand mixed slots. Layers do not exist yet here, so
+    // a change stored above the final printed layer can still be included.
+    auto used_filaments = [this, &extruders]() {
     // Orca: on a printer that addresses a filament slot as a physical tool, a used slot past the
     // configured tool count can emit a tool the machine does not have. Warn without blocking.
     // Bambu Lab and single-extruder multi-material printers map several filaments onto a nozzle.
-    const size_t tool_count = nozzles;
-    if (!this->is_BBL_printer() && !m_config.single_extruder_multi_material.value) {
         // extruders includes the wipe tower. Add plate tool changes that match ToolOrdering's mode,
         // sequence and index conditions, then expand mixed slots. Layers do not exist yet here, so
         // a change stored above the final printed layer can still be included.
@@ -6216,23 +6214,22 @@ std::map<int, std::set<NozzleVolumeType>> Print::get_filament_unprintable_flow(c
 }
 
 std::map<int, std::set<NozzleVolumeType>> filament_unprintable_flow(const ConfigBase                &full_config,
-                                                                    const std::vector<std::string> &extruder_variant_list,
-                                                                    const std::vector<unsigned int> &used_filaments)
+                                                                     const std::vector<std::string> &extruder_variant_list,
+                                                                     const std::vector<unsigned int> &used_filaments)
 {
     std::map<int, std::set<NozzleVolumeType>> ret;
-    // A filament that declares no extruder variants carries no flow restriction.
-    const ConfigOptionStrings *filament_variant_opt = full_config.option<ConfigOptionStrings>("filament_extruder_variant");
     // Only printers declaring this dedicated path need its diameter constraint;
     // other printers may use 2.85 mm filament with an ordinary hotend.
-    if (get_extruder_supported_nozzle_volume_types(m_full_print_config, 0).count(nvtTPU285))
+    if (get_extruder_supported_nozzle_volume_types(full_config, 0).count(nvtTPU285)) {
+        const auto *diameters = full_config.option<ConfigOptionFloats>("filament_diameter");
         for (unsigned int filament : used_filaments) {
-            const bool uses_285 = m_config.filament_diameter.get_at(filament) > 2.5;
+            const bool uses_285 = diameters && !diameters->values.empty() && diameters->get_at(filament) > 2.5;
             for (NozzleVolumeType type : get_valid_nozzle_volume_type())
                 if (uses_285 != (type == nvtTPU285)) ret[filament].insert(type);
         }
-    std::vector<std::string> extruder_variant_list = m_config.printer_extruder_variant.values;
+    }
     // A filament that declares no extruder variants carries no further flow restriction.
-    const ConfigOptionStrings *filament_variant_opt = m_ori_full_print_config.option<ConfigOptionStrings>("filament_extruder_variant");
+    const ConfigOptionStrings *filament_variant_opt = full_config.option<ConfigOptionStrings>("filament_extruder_variant");
     if (filament_variant_opt == nullptr)
         return ret;
     std::vector<std::string> filament_variant_list = filament_variant_opt ? filament_variant_opt->values : std::vector<std::string>{};
@@ -6243,21 +6240,17 @@ std::map<int, std::set<NozzleVolumeType>> filament_unprintable_flow(const Config
         filament_self_index = full_config.option<ConfigOptionInts>("filament_self_index")->values;
     std::unordered_set<int> used_fils_set(used_filaments.begin(), used_filaments.end());
 
-    std::unordered_map<int, std::set<NozzleVolumeType>> filament_variant_map;
-    // A variant column without an owner entry carries no restriction.
-    const size_t column_count = std::min(filament_variant_list.size(), filament_self_index.size());
-    for (size_t i = 0; i < column_count; ++i) {
     std::unordered_map<int, std::vector<std::string>> filament_variant_map;
-    for(int i = 0; i < filament_variant_list.size(); ++i){
-        if (i >= filament_self_index.size()) break;
+    for (int i = 0; i < (int) filament_variant_list.size(); ++i) {
+        if (i >= (int) filament_self_index.size()) break;
         NozzleVolumeType volume = convert_to_nvt_type(filament_variant_list[i]);
-        if(volume != nvtHybrid) filament_variant_map[filament_self_index[i]].push_back(filament_variant_list[i]);
+        if (volume != nvtHybrid) filament_variant_map[filament_self_index[i]].push_back(filament_variant_list[i]);
     }
 
     for (auto iter : filament_variant_map) {
         int fil_idx = iter.first - 1;
         if (used_fils_set.find(fil_idx) == used_fils_set.end()) continue;
-        for (int exd_idx = 0; exd_idx < extruder_variant_list.size(); ++exd_idx) {
+        for (int exd_idx = 0; exd_idx < (int) extruder_variant_list.size(); ++exd_idx) {
             auto exd_volume = convert_to_nvt_type(extruder_variant_list[exd_idx]);
             assert(exd_volume != nvtHybrid);
             if (exd_volume != nvtHybrid && !is_nozzle_printable_for_filament(exd_volume, iter.second, true))

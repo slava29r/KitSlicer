@@ -71,17 +71,6 @@ namespace Slic3r
     }
 
     // clear the array and heap,save the groups in heap to the array
-    // A 2.85mm filament prints only on the dedicated TPU285 hotend, and that hotend takes nothing
-    // else. Unknown diameters (0) are not restricted. Ported from BambuStudio.
-    static bool filament_diameter_matches_nozzle_volume(const FilamentGroupUtils::FilamentInfo &filament,
-                                                        NozzleVolumeType volume_type)
-    {
-        if (filament.diameter <= 0.f)
-            return true;
-        const bool uses_285_filament = filament.diameter > 2.5f;
-        const bool uses_285_path     = volume_type == NozzleVolumeType::nvtTPU285;
-        return uses_285_filament == uses_285_path;
-    }
 
     static void change_memoryed_heaps_to_arrays(MemoryedGroupHeap& heap,const int total_filament_num,const std::vector<unsigned int>& used_filaments, std::vector<std::vector<int>>& arrs)
     {

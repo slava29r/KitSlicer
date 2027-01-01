@@ -2547,6 +2547,7 @@ TEST_CASE("A manual map of rack positions keeps them on a printer with two toolh
 
     CHECK(group.get_nozzle_id(0) == 2);
     CHECK(group.get_nozzle_id(1) == 4);
+}
 
 TEST_CASE("A shared manual nozzle slot cannot mix TPU285 and ordinary flow", "[ToolOrdering][TPU285]")
 {

@@ -4767,6 +4767,7 @@ void PlateData::parse_filament_info(GCodeProcessorResult *result)
                             (filament_volume_map[idx] > 1 && filament_volume_map[idx] != nvtTPU285)) {
                             filament_volume_map[idx] = 0;
                         }
+                        }
                     }
                     m_curr_plater->config.set_key_value("filament_volume_map", new ConfigOptionInts(filament_volume_map));
                 }

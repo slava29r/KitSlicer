@@ -2463,8 +2463,7 @@ static MultiNozzleUtils::LayeredNozzleGroupResult refine_groups_by_Nozzle_State(
             int  ext_id               = noz_info.extruder_id;
             auto ext_unprintable_fils = ctx.model_info.unprintable_filaments[ext_id];
             if (ext_unprintable_fils.count(fil) > 0 ||
-                !flow_types_match(NozzleVolumeType(expected_volume), noz_info.volume_type) || (unprintable_volumes.count(noz_info.volume_type) != 0))
-                (expected_volume != nvtHybrid && expected_volume != noz_info.volume_type) ||
+                !flow_types_match(NozzleVolumeType(expected_volume), noz_info.volume_type) ||
                 (ctx.model_info.filament_info[fil].diameter > 0.f &&
                  (ctx.model_info.filament_info[fil].diameter > 2.5f) != (noz_info.volume_type == nvtTPU285)) ||
                 (unprintable_volumes.count(noz_info.volume_type) != 0))

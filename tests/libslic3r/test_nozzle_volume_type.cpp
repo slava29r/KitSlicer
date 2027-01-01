@@ -44,7 +44,6 @@ TEST_CASE("convert_to_nvt_type maps extruder variant strings to nozzle volume ty
     }
 }
 
-TEST_CASE("Physical nozzle types retain their serialized identifiers", "[Config]")
 TEST_CASE("E3D High Flow keeps nozzle volume type 5", "[Config]")
 {
     REQUIRE(int(nvtE3DHighFlow) == 5);
