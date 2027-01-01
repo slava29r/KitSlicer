@@ -1656,6 +1656,7 @@ TEST_CASE("a connect that stalls after start returned is abandoned at the setup 
     const auto dropped_at = std::chrono::steady_clock::now();
     broker.drop_client();
     REQUIRE(broker.wait_connects(3)); // the stalled attempt is given up and the next one made
+    const auto connects = broker.connects();
     // The second attempt began after the drop and had its whole deadline.
     CHECK(connects[2].at - dropped_at >= timing.setup_timeout);
     // The client arms the setup deadline before TCP connect. The broker only timestamps
@@ -1663,7 +1664,6 @@ TEST_CASE("a connect that stalls after start returned is abandoned at the setup 
     const auto before_reconnect = std::chrono::steady_clock::now();
     broker.drop_client();
     REQUIRE(broker.wait_connects(3)); // the stalled attempt is given up and the next one made
-    const auto connects = broker.connects();
     CHECK(connects[2].at - connects[1].at >= std::chrono::seconds(10));
     CHECK(connection.is_running());
     CHECK_FALSE(connection.is_connected());
