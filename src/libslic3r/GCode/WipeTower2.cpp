@@ -2456,7 +2456,10 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
     }
 
     // One brim surrounds the shared footprint, emitted by its first visiting tool.
-    if (first_layer && (!m_is_tool_region || m_shared_brim)) {
+    // tool_change() / the block above may already have printed it (m_brim_done_this_layer),
+    // e.g. the anchoring brim before the purge or the monolithic-base purge brim;
+    // without this guard the first layer got the brim twice, around the same outline.
+    if (first_layer && !m_brim_done_this_layer && (!m_is_tool_region || m_shared_brim)) {
         writer.append("; WIPE_TOWER_BRIM_START\n");
             float brim_width = m_wipe_tower_brim_width;
         if (brim_width < 0.f)
@@ -2489,6 +2492,7 @@ WipeTower::ToolChangeResult WipeTower2::finish_layer()
         // matching how WipeTower::get_bbx() uses m_outer_wall extents.
         BoundingBox first_layer_box = get_extents(poly);
         m_first_layer_bbx = BoundingBoxf(unscale(first_layer_box.min), unscale(first_layer_box.max));
+        m_brim_done_this_layer = true;
     }
 
     // Now prepare future wipe.

@@ -1652,6 +1652,36 @@ TEST_CASE("Prime tower brim flow ratio scales brim extrusion", "[WipeTower]")
     CHECK_THAT(half / full, Catch::Matchers::WithinAbs(0.5, 0.1));
 }
 
+TEST_CASE("Prime tower brim is printed once on the first layer", "[WipeTower]")
+{
+    // finish_layer() printed the brim twice on the first layer: once as the
+    // anchoring / monolithic-base brim (tool_change / top block) and once more
+    // from the wall outline in the bottom block, which did not check whether
+    // a brim was already down. With monolithic base the second pass came in a
+    // slightly different shape, so the tower re-printed the same loops.
+    const auto count = [](const std::string &gcode, const char *marker) {
+        size_t n = 0;
+        for (size_t pos = gcode.find(marker); pos != std::string::npos; pos = gcode.find(marker, pos + 1))
+            ++n;
+        return n;
+    };
+    const auto check = [&](bool multimaterial, bool monolithic) {
+        DynamicPrintConfig config = multimaterial_tower_config(multimaterial);
+        config.set_deserialize_strict({ { "prime_tower_monolithic_base", monolithic ? "1" : "0" } });
+        const std::string gcode_str = slice_with_prime_tower(config);
+        CAPTURE(multimaterial, monolithic);
+        // Exactly one brim section either way: the plain offset brim, or the
+        // monolithic-base purge brim (which replaces it).
+        CHECK(count(gcode_str, "WIPE_TOWER_BRIM_START") + count(gcode_str, "MONOLITHIC_BASE_START") == 1);
+        CHECK(count(gcode_str, "WIPE_TOWER_BRIM_START") <= 1);
+        CHECK(count(gcode_str, "MONOLITHIC_BASE_START") <= 1);
+    };
+    check(false, false);
+    check(false, true);
+    check(true, false);
+    check(true, true);
+}
+
 TEST_CASE("The multimaterial prime tower names the rammed filament and points at ramming", "[WipeTower]")
 {
     DynamicPrintConfig config = multimaterial_tower_config(true);
