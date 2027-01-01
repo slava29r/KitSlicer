@@ -6020,20 +6020,15 @@ static void place_new_filaments_on_hotends(PartPlate &plate, size_t first)
     std::vector<int> volume_map = plate.get_filament_volume_maps();
     if (first >= nozzle_map.size() || !selected_printer_has_one_tool_rack())
         return;
-    std::vector<int> &nozzle_map = config.option<ConfigOptionInts>("filament_nozzle_map")->values;
-    std::vector<int> &volume_map = config.option<ConfigOptionInts>("filament_volume_map")->values;
-    if (first >= nozzle_map.size())
-        return;
-    // A multi-diameter rack can mix explicit choices and Auto. Adding a filament is not a slot choice.
-    if (wxGetApp().preset_bundle && wxGetApp().preset_bundle->multi_nozzle_diameter_mode()) {
-        std::fill(nozzle_map.begin() + first, nozzle_map.end(), -1);
-        return;
-    }
-    const RackHotends rack = selected_printer_rack_hotends();
-    for (size_t idx = first; idx < nozzle_map.size() && idx < volume_map.size(); ++idx)
-        if (const auto hotend = new_filament_hotend(rack, std::vector<int>(nozzle_map.begin(), nozzle_map.begin() + idx))) {
-            nozzle_map[idx] = hotend->first;
-            volume_map[idx] = hotend->second;
+    std::vector<int> unplaced = nozzle_map;
+    std::fill(unplaced.begin() + static_cast<std::ptrdiff_t>(first), unplaced.end(), -1);
+    const CustomRackMap map = custom_rack_map(plate, std::move(unplaced), true);
+    if (volume_map.size() != nozzle_map.size())
+        volume_map.assign(map.volume_map.begin(), map.volume_map.begin() + static_cast<std::ptrdiff_t>(nozzle_map.size()));
+    for (size_t idx = first; idx < nozzle_map.size(); ++idx)
+        if (map.nozzle_map[idx] >= 0) {
+            nozzle_map[idx] = map.nozzle_map[idx];
+            volume_map[idx] = map.volume_map[idx];
         }
     plate.set_filament_nozzle_maps(nozzle_map);
     plate.set_filament_volume_maps(volume_map);
