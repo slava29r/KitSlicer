@@ -8317,7 +8317,7 @@ Plater::priv::priv(Plater *q, MainFrame *main_frame)
         "best_object_pos",  "master_extruder_id",
         "is_imex",
         // The bed edge a belt printer opens for its parts, see PartPlate::belt_open_edge().
-        "belt_printer", "belt_printer_infinite_y", "belt_slice_rotation", "belt_slice_rotation_angle"
+        "belt_printer", "belt_printer_infinite_y", "belt_slice_rotation", "belt_slice_rotation_angle",
         // Picks the coordinate grid of hotend rack printers in set_bed_shape().
         "handle_hotend_as_extruder"
         }))
