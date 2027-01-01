@@ -102,7 +102,8 @@ void FillPlanePath::_fill_surface_single(
     // Solid infill does not need to be aligned across layers, generate the infill pattern around the clipping expolygon only.
     Point shift      = Point(0, 0);
     Point shift2     = this->shift;
-    const bool is_hilbert          = (params.pattern == InfillPattern::ipHilbertCurve);
+    const bool is_hilbert          = (params.pattern == InfillPattern::ipHilbertCurve) ||
+                                    dynamic_cast<FillHilbertCurve const*>(this) != nullptr;
     const bool is_centered_hilbert = (is_hilbert && params.pattern_mode && (fixed_angle || !is_solid));
     const bool is_centered         = (centered() || is_centered_hilbert); // only solid and sparse infill of hilbert curve by rotation templates can be centered
     const bool is_top_or_bottom    = (params.extrusion_role == erTopSolidInfill || params.extrusion_role == erBottomSurface);
@@ -132,7 +133,7 @@ void FillPlanePath::_fill_surface_single(
 
     expolygon.translate(-shift);
 
-    if (is_centered || (is_hilbert && is_top_or_bottom))
+    if (is_centered || is_hilbert)
         bounding_box = get_extents(expolygon);
     else { // crop/extend bounding_box for minimum required space if the fill pattern has starting point outside the expolygon
         bounding_box.translate(-shift);

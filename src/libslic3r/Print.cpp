@@ -7427,6 +7427,12 @@ void Print::_make_wipe_tower()
             for (auto &layer_tools : m_wipe_tower_data.tool_ordering.layer_tools()) {
                 if (!layer_tools.has_wipe_tower)
                     continue;
+                // With "no sparse layers" the towers stay one layer below the top:
+                // a visit on the last layer only ever reaches one of the towers
+                // (the one the last toolchange targets), leaving the other at the
+                // previous layer. Skip the last layer for every tower instead.
+                if (wipe_tower_sparse_layers_skipped(m_config) && &layer_tools == &m_wipe_tower_data.tool_ordering.back())
+                    break;
                 const bool first_layer = &layer_tools == &m_wipe_tower_data.tool_ordering.front();
                 IndependentLayerPlan plan;
                 plan.z         = float(layer_tools.print_z);

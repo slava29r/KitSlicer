@@ -1079,6 +1079,10 @@ TEST_CASE("Hilbert curve support interface turns instead of running parallel lin
     // still well below the rectilinear 0.62.
     CHECK(interface_fill_anisotropy(rectilinear) > 0.5);
     CHECK(interface_fill_anisotropy(hilbert)     < 0.45);
+    // Coverage, not just direction: the Hilbert curve must fill the whole contact area, not a
+    // single quadrant of the domain. Measured against the rectilinear control it carries ~99% of
+    // the interface length in all three styles; a domain clipped to one quadrant scored ~9%.
+    CHECK(support_interface_extrusion_length(hilbert) > 0.5 * support_interface_extrusion_length(rectilinear));
 }
 
 // Normal and non-organic tree support share the same interface angle logic: with a rectilinear interface

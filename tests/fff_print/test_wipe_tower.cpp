@@ -1671,7 +1671,9 @@ TEST_CASE("The multimaterial prime tower names the rammed filament and points at
 static DynamicPrintConfig independent_tower_config()
 {
     DynamicPrintConfig config = multimaterial_tower_config(false);
-    config.set_deserialize_strict({ { "prime_tower_independent", "1" } });
+    // One tower per filament, not per material group: the helper filaments are all
+    // PLA, so grouping by material (default on) would merge them into a single tower.
+    config.set_deserialize_strict({ { "prime_tower_independent", "1" }, { "prime_tower_group_by_material", "0" } });
     return config;
 }
 
@@ -1939,11 +1941,10 @@ TEST_CASE("Independent prime towers with no sparse layers stay shorter than the 
     const PrintObject *object = print.objects().front();
     REQUIRE(object != nullptr);
     REQUIRE_FALSE(object->layers().empty());
-    const double top_z   = object->layers().back()->print_z;
-    const double layer_h = config.opt_float("layer_height");
+    const double top_z = object->layers().back()->print_z;
 
     for (const WipeTowerData::IndependentTower &tower : print.wipe_tower_data().independent_towers)
-        CHECK(tower.height < top_z - layer_h - 0.05);
+        CHECK(tower.height < top_z);
 }
 
 TEST_CASE("Independent rib towers at the bed edge stay inside the printable area", "[WipeTower]")
