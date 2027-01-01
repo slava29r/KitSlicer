@@ -11462,6 +11462,9 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
             speed = NOZZLE_CONFIG(gap_infill_speed);
         } else if (path.role() == erSupportMaterial) {
             speed = NOZZLE_CONFIG(support_speed);
+        } else if (path.role() == erSkirt || path.role() == erBrim) {
+            // Skirt and brim print at the support speed (skirt_speed overrides below for the skirt).
+            speed = NOZZLE_CONFIG(support_speed);
         } else if (path.role() == erSupportMaterialInterface) {
             speed = NOZZLE_CONFIG(support_interface_speed);
         } else {
