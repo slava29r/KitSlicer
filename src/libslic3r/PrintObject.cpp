@@ -5448,8 +5448,7 @@ void PrintObject::update_slicing_parameters()
           const auto layer_filaments = this->print()->layer_height_filaments();
           m_slicing_params = SlicingParameters::create_from_config(pcfg, m_config, object_height,
                                                                     this->object_extruders(), shrinkage_compensation,
-                                                                    layer_grid_subdivision(this->print()->full_print_config()), 1, &layer_filaments);
-                                                                   this->object_extruders(), shrinkage_compensation, &layer_filaments, this->model_object());
+                                                                    layer_grid_subdivision(this->print()->full_print_config()), 1, &layer_filaments, this->model_object());
           // Populate belt floor parameters into slicing params for support clipping.
           m_slicing_params.belt_floor_shear_factor = belt_floor.shear_factor;
           m_slicing_params.belt_floor_from_axis    = belt_floor.from_axis;
@@ -5517,8 +5516,7 @@ SlicingParameters PrintObject::slicing_parameters(const DynamicPrintConfig &full
         }
     }
     SlicingParameters params = SlicingParameters::create_from_config(print_config, object_config, object_max_z, object_extruders, object_shrinkage_compensation,
-                                                                     layer_grid_subdivision(full_config));
-    SlicingParameters params = SlicingParameters::create_from_config(print_config, object_config, object_max_z, object_extruders, object_shrinkage_compensation, nullptr, &model_object);
+                                                                     layer_grid_subdivision(full_config), 1, nullptr, &model_object);
     params.belt_floor_shear_factor = belt_floor.shear_factor;
     params.belt_floor_from_axis    = belt_floor.from_axis;
     params.belt_floor_z_shift     = belt_floor.z_shift;

@@ -43,7 +43,6 @@ struct SlicingParameters
          int                              layer_grid_subdivision = 1,
          // Grid steps stacked into one sliced layer. 1 unless a plate is sliced straight at one band height.
          int                              layer_grid_multiplier = 1,
-         const std::vector<unsigned int> *print_filaments = nullptr);
          const std::vector<unsigned int> *print_filaments = nullptr,
          const ModelObject               *model_object = nullptr);
 

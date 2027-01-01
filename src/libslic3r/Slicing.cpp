@@ -95,7 +95,6 @@ SlicingParameters SlicingParameters::create_from_config(
     const Vec3d                     &object_shrinkage_compensation,
     int                              layer_grid_subdivision,
     int                              layer_grid_multiplier,
-    const std::vector<unsigned int> *print_filaments)
     const std::vector<unsigned int> *print_filaments,
     const ModelObject               *model_object)
 {
