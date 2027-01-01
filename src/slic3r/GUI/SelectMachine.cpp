@@ -1891,7 +1891,6 @@ bool SelectMachineDialog::CheckErrorSyncNozzleMappingResultV0(MachineObject* obj
     if (obj_->GetNozzleSystem()->GetNozzleRack()->IsDirectConnectedRack())
         return true; // the AMS slot decides the hotend, see CheckErrorSlotHotendWithSlicing()
 
-    const bool is_p3c = obj_->printer_type == "N11";
     const bool is_p3c = obj_->GetNozzleSystem()->GetNozzleRack()->IsDirectConnectedRack();
     auto nozzle_group_res = DevUtilBackend::GetNozzleGroupResult(m_plater);
     // P3C puts all rack groups on its sole logical extruder, index 0.

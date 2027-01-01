@@ -398,6 +398,7 @@ public:
 
     /* ams */
     DevAms*                         GetAmsById(const std::string& ams_id) const;
+    bool                            HasSlotBoundHotends() const;
     std::map<std::string, DevAms*, NumericStrCompare>& GetAmsList() { return amsList; }
     int                             GetAmsCount() const { return amsList.size(); }
 
