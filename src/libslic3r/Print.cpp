@@ -3822,8 +3822,7 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
                 return {L("One or more object were assigned an extruder that the printer does not have.")};
 #endif
 
-        auto validate_extrusion_width = [this, min_nozzle_diameter, max_nozzle_diameter](const ConfigBase &config, const char *opt_key, double layer_height, std::string &err_msg) -> bool {
-        auto validate_extrusion_width = [](const ConfigBase &config, const char *opt_key, double layer_height,
+        auto validate_extrusion_width = [this](const ConfigBase &config, const char *opt_key, double layer_height,
                                            double min_nozzle_diameter, double max_nozzle_diameter, std::string &err_msg) -> bool {
             double extrusion_width_min = config.get_abs_value(opt_key, min_nozzle_diameter);
             double extrusion_width_max = config.get_abs_value(opt_key, max_nozzle_diameter);
