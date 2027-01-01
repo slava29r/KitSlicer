@@ -6565,14 +6565,6 @@ std::map<int, std::set<NozzleVolumeType>> filament_unprintable_flow(const Config
                                                                      const std::vector<unsigned int> &used_filaments)
 {
     std::map<int, std::set<NozzleVolumeType>> ret;
-    // Only printers declaring this dedicated path need its diameter constraint;
-    // other printers may use 2.85 mm filament with an ordinary hotend.
-    if (get_extruder_supported_nozzle_volume_types(full_config, 0).count(nvtTPU285)) {
-        const auto *diameters = full_config.option<ConfigOptionFloats>("filament_diameter");
-        for (unsigned int filament : used_filaments) {
-            const bool uses_285 = diameters && !diameters->values.empty() && diameters->get_at(filament) > 2.5;
-            for (NozzleVolumeType type : get_valid_nozzle_volume_type())
-                if (uses_285 != (type == nvtTPU285)) ret[filament].insert(type);
     const auto *diameters = full_config.option<ConfigOptionFloats>("filament_diameter");
     const auto *hotend_as_extruder = full_config.option<ConfigOptionBool>("handle_hotend_as_extruder");
     const bool has_tpu285 = std::any_of(extruder_variant_list.begin(), extruder_variant_list.end(),
@@ -6586,6 +6578,7 @@ std::map<int, std::set<NozzleVolumeType>> filament_unprintable_flow(const Config
                     ret[int(filament)].insert(type);
         }
     }
+
     // A filament that declares no extruder variants carries no further flow restriction.
     const ConfigOptionStrings *filament_variant_opt = full_config.option<ConfigOptionStrings>("filament_extruder_variant");
     if (filament_variant_opt == nullptr)
@@ -6613,20 +6606,6 @@ std::map<int, std::set<NozzleVolumeType>> filament_unprintable_flow(const Config
             assert(exd_volume != nvtHybrid);
             if (exd_volume != nvtHybrid && !is_nozzle_printable_for_filament(exd_volume, iter.second, true))
                 ret[fil_idx].insert(exd_volume);
-        }
-    }
-    const auto *hotend_as_extruder = full_config.option<ConfigOptionBool>("handle_hotend_as_extruder");
-    if (!hotend_as_extruder || !hotend_as_extruder->value)
-        return ret;
-    const auto *diameters = full_config.option<ConfigOptionFloats>("filament_diameter");
-    for (unsigned int filament : used_filaments) {
-        const bool uses_285 = diameters && !diameters->values.empty() && diameters->get_at(filament) > 2.0;
-        if (uses_285) {
-            for (NozzleVolumeType flow : get_valid_nozzle_volume_type())
-                if (flow != nvtTPU285)
-                    ret[int(filament)].insert(flow);
-        } else {
-            ret[int(filament)].insert(nvtTPU285);
         }
     }
     return ret;
