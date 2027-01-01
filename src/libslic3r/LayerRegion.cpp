@@ -208,10 +208,6 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
     if (lower_slices_override != nullptr) {
         lower_slices   = g.printable_slices(*lower_slices_override);
         g.lower_slices = &lower_slices;
-    } else if (this->layer()->lower_layer != nullptr && !first_object_layer) {
-        // Multi-diameter: a merged wall rests on the layer below its group bottom.
-        lower_slices   = g.printable_slices(*lower_slices_override);
-        g.lower_slices = &lower_slices;
     } else if (this->layer()->lower_layer != nullptr && ! starts_at_object_base) {
         lower_slices   = g.printable_slices(this->layer()->lower_layer->lslices);
         g.lower_slices = &lower_slices;
