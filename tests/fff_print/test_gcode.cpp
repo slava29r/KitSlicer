@@ -1681,6 +1681,28 @@ TEST_CASE("An object's small support perimeter settings set the speed of its sup
 // The config for the overhang_totally_speed tests, with the bridge speed at 25 and the 75-87% overhang speed at 12.
 static DynamicPrintConfig overhang_totally_speed_config(const std::string &totally_speed, bool overhang_speed)
 {
+    DynamicPrintConfig config = DynamicPrintConfig::full_print_config();
+    config.set_deserialize_strict({
+        { "layer_height", "0.2" },
+        { "initial_layer_print_height", "0.2" },
+        { "wall_loops", "2" },
+        { "detect_overhang_wall", "1" },
+        { "enable_overhang_speed", overhang_speed ? "1" : "0" },
+        { "slowdown_for_curled_perimeters", "0" },
+        { "overhang_4_4_speed", "12" },
+        { "overhang_totally_speed", totally_speed },
+        { "bridge_speed", "25" },
+        { "outer_wall_speed", "60" },
+        { "inner_wall_speed", "60" },
+        { "filament_max_volumetric_speed", "100" },
+        { "slow_down_for_layer_cooling", "0" },
+        { "wipe", "0" },
+        { "machine_start_gcode", "" },
+        { "machine_end_gcode", "" },
+    });
+    return config;
+}
+
 namespace {
 // A 10 mm plate on a 2 mm pillar: the first layer of the plate (ending at 1.2 mm) prints its walls and its
 // bottom in mid air.
@@ -1725,8 +1747,8 @@ TEST_CASE("A hotend rack printer retracts 95 % of the retraction along the wipe 
     });
     const std::string output = Test::slice({ make_cube(20., 20., 1.) }, config);
 
-    const std::string wipe_start = GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Start);
-    const std::string wipe_end   = GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_End);
+    const std::string wipe_start = GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Start, false);
+    const std::string wipe_end   = GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_End, false);
     bool   in_wipe = false;
     bool   after_wipe = false;
     double during = 0.;
@@ -1791,7 +1813,7 @@ TEST_CASE("A hotend rack printer prints bridges at the default acceleration and 
     });
     const std::string output = Test::slice({ make_plate_on_pillar() }, config);
 
-    const std::string &role_tag = GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Role);
+    const std::string &role_tag = GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Role, false);
     ExtrusionRole role = erNone;
     double acceleration = 0.;
     std::map<ExtrusionRole, std::set<int>> accelerations;
@@ -1826,9 +1848,6 @@ TEST_CASE("A hotend rack printer prints a fully overhanging wall that is not a s
         { "wall_loops", "2" },
         { "detect_overhang_wall", "1" },
         { "enable_overhang_speed", overhang_speed ? "1" : "0" },
-        { "slowdown_for_curled_perimeters", "0" },
-        { "overhang_4_4_speed", "12" },
-        { "overhang_totally_speed", totally_speed },
         { "overhang_4_4_speed", "7" },
         { "bridge_speed", "25" },
         { "outer_wall_speed", "60" },
@@ -1838,8 +1857,24 @@ TEST_CASE("A hotend rack printer prints a fully overhanging wall that is not a s
         { "wipe", "0" },
         { "machine_start_gcode", "" },
         { "machine_end_gcode", "" },
+        { "handle_hotend_as_extruder", rack_printer ? "1" : "0" },
     });
-    return config;
+    const std::string output = Test::slice({ make_plate_on_pillar() }, config);
+
+    const std::string &role_tag = GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Role, false);
+    ExtrusionRole role = erNone;
+    std::set<int> speeds;
+    GCodeReader parser;
+    parser.apply_config(config);
+    parser.parse_buffer(output, [&](GCodeReader &self, const GCodeReader::GCodeLine &line) {
+        if (line.comment().find(role_tag) == 0)
+            role = ExtrusionEntity::string_to_role(line.comment().substr(role_tag.size()));
+        if (role == erOverhangPerimeter && line.extruding(self) && line.dist_XY(self) > EPSILON)
+            speeds.insert(int(std::lround(self.f() / 60.)));
+    });
+
+    // The walls of the plate's first layer are square loops in mid air: overhang walls, but no straight bridges.
+    CHECK(speeds == std::set<int>{ rack_printer && overhang_speed ? 7 : 25 });
 }
 
 // A 10 x 10 mm plate on a 2 x 2 mm pillar: the walls of the plate's first layer are square loops in mid air,
@@ -1857,11 +1892,6 @@ static TriangleMesh plate_on_small_pillar()
 static std::set<int> overhang_wall_speeds(const std::string &output, const DynamicPrintConfig &config)
 {
     const std::string &role_tag = GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Role, false);
-        { "handle_hotend_as_extruder", rack_printer ? "1" : "0" },
-    });
-    const std::string output = Test::slice({ make_plate_on_pillar() }, config);
-
-    const std::string &role_tag = GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Role);
     ExtrusionRole role = erNone;
     std::set<int> speeds;
     GCodeReader parser;
@@ -1874,7 +1904,6 @@ static std::set<int> overhang_wall_speeds(const std::string &output, const Dynam
     });
     return speeds;
 }
-
 static std::set<int> overhang_wall_speeds(const TriangleMesh &mesh, const DynamicPrintConfig &config)
 {
     return overhang_wall_speeds(Test::slice({ mesh }, config), config);
@@ -2176,7 +2205,4 @@ TEST_CASE("A printer with a hotend rack on one of two toolheads flushes from the
     // Back to the left toolhead, whose hotend holds 0.
     CHECK(flushes[3].first == 3);
     CHECK_THAT(flushes[3].second, Catch::Matchers::WithinRel(280. / area, 0.001));
-
-    // The walls of the plate's first layer are square loops in mid air: overhang walls, but no straight bridges.
-    CHECK(speeds == std::set<int>{ rack_printer && overhang_speed ? 7 : 25 });
 }

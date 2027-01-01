@@ -2323,6 +2323,7 @@ TEST_CASE("Ironing E moves keep the firmware and tracked E position in sync in b
         std::string after = writer.extrude_to_xy(Vec2d(30., 10.), 0., "");
         REQUIRE(after.find(" E") == std::string::npos);
     }
+}
 
 // Bambu Studio travels a short distance to an outer wall at travel_short_distance_acceleration on rack printers.
 TEST_CASE("Rack printers use the short travel acceleration before an outer wall", "[GCodeWriter]")

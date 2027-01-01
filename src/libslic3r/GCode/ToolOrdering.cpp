@@ -3703,6 +3703,7 @@ void ToolOrdering::reorder_extruders_for_minimum_flush_volume(bool reorder_first
                 filament_sequence.insert(filament_sequence.end(), layer_sequence.begin(), layer_sequence.end());
             return filament_sequence;
         };
+    }
     // Rack printers, as ToolOrdering::execute_filament_ordering() of Bambu Studio 2.9.2: the filaments of an extruder
     // that swaps hotends are ordered nozzle by nozzle, which keeps the filament that is already printing first
     // on a layer when the next layer is indifferent.
