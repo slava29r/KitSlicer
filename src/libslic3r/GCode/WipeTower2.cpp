@@ -1539,7 +1539,13 @@ WipeTower::ToolChangeResult WipeTower2::tool_change(size_t tool, bool print_shel
                     writer.extrude_explicit(target_x, writer.y(), pre_len, 600.f);
                 }
             }
-            toolchange_Wipe(writer, cleaning_box, wipe_volume, interface_layer, false, fill_box);     // Wipe the newly loaded filament until the end of the assigned wipe area.
+            // With monolithic base the purge already went into the brim loops
+            // (purged_in_brim above, outermost band first, unwinding inwards per
+            // toolchange). A second wipe here re-prints rows across the brim's
+            // interior at the same Z, over the lines just laid down. Skip it: the
+            // brim is the wipe on the first layer.
+            if (!purged_in_brim)
+                toolchange_Wipe(writer, cleaning_box, wipe_volume, interface_layer, false, fill_box);     // Wipe the newly loaded filament until the end of the assigned wipe area.
             if (interface_layer) {
                 int interface_temp = m_filpar[tool].interface_print_temperature;
                 if (!m_enable_tower_interface_cooldown_during_tower && interface_temp > 0 && interface_temp != base_temp)

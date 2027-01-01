@@ -1733,6 +1733,42 @@ TEST_CASE("Prime tower brim is printed once on the first layer (4 filaments, mon
     CHECK(count(gcode_str, "MONOLITHIC_BASE_START") <= 1);
 }
 
+TEST_CASE("Prime tower monolithic first layer has no wipe rows through the brim", "[WipeTower]")
+{
+    // WO_test_PETG_35m50s: on the first layer with monolithic base, tool_change()
+    // printed the purge brim (MONOLITHIC_BASE) and then, in the !ramming_only
+    // block, a second toolchange_Wipe -- rows across the interior of the brim
+    // just laid down at the same Z. The brim loops already purge the filament
+    // (outermost band first, unwinding inwards per toolchange), so the second
+    // wipe must not re-print rows through them. Without monolithic base the
+    // first toolchange keeps its wipe rows.
+    const auto count_in_first_region = [](const std::string &gcode, const char *marker) {
+        const std::string &start_tag = GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_Start, false);
+        const std::string &end_tag   = GCodeProcessor::reserved_tag(GCodeProcessor::ETags::Wipe_Tower_End, false);
+        const size_t start = gcode.find(start_tag);
+        REQUIRE(start != std::string::npos);
+        const size_t end = gcode.find(end_tag, start);
+        REQUIRE(end != std::string::npos);
+        size_t n = 0;
+        for (size_t pos = gcode.find(marker, start); pos != std::string::npos && pos < end; pos = gcode.find(marker, pos + 1))
+            ++n;
+        return n;
+    };
+    const auto check = [&](bool monolithic) {
+        DynamicPrintConfig config = multimaterial_tower_config(false);
+        config.set_deserialize_strict({ { "prime_tower_monolithic_base", monolithic ? "1" : "0" } });
+        const std::string gcode_str = slice_with_prime_tower(config);
+        CAPTURE(monolithic);
+        REQUIRE(count_in_first_region(gcode_str, "MONOLITHIC_BASE_START") == (monolithic ? 1u : 0u));
+        if (monolithic)
+            CHECK(count_in_first_region(gcode_str, "CP TOOLCHANGE WIPE") == 0);
+        else
+            CHECK(count_in_first_region(gcode_str, "CP TOOLCHANGE WIPE") >= 1);
+    };
+    check(true);
+    check(false);
+}
+
 TEST_CASE("The multimaterial prime tower names the rammed filament and points at ramming", "[WipeTower]")
 {
     DynamicPrintConfig config = multimaterial_tower_config(true);
