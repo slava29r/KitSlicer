@@ -2748,7 +2748,6 @@ Print::ApplyStatus Print::apply(const Model &model, DynamicPrintConfig new_full_
     // (posSlicing and posSupportMaterial was invalidated).
     const LayerHeightTools layer_tools(*this);
     const auto grid_filaments = layer_height_filaments();
-    bool current_layer_heights = has_extruder_layer_heights(m_config, grid_filaments);
     const double automatic_reference_nozzle = mixed_layer_reference_nozzle(layer_tools, grid_filaments);
     bool current_layer_heights = has_extruder_layer_heights(layer_tools, grid_filaments);
     long long range_step = 0;

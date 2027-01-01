@@ -3138,48 +3138,6 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
             return err;
         }
     }
-    const auto layer_filaments = layer_height_filaments();
-    for (unsigned int filament : layer_filaments)
-        if (const double height = extruder_layer_height_for_filament(m_config, filament + 1, 0.); !std::isfinite(height) || height < 0.)
-            return {L("Extruder layer heights must be finite, non-negative values."), nullptr, "extruder_layer_height"};
-    // Automatic grouping has not chosen physical tools yet, so their height overrides cannot be resolved.
-    if ((m_range_layer_height_grid > 0. || has_extruder_layer_heights(m_config)) &&
-        filament_map_assigns_tools() && is_auto_filament_map_mode(m_config.filament_map_mode.value))
-        return {L("Assign filaments to extruders manually before using per-extruder layer heights."), nullptr, "filament_map_mode"};
-    if (std::any_of(m_objects.begin(), m_objects.end(), [](const PrintObject *object) { return has_extruder_layer_heights(*object); })) {
-        if (m_config.spiral_mode)
-            return {L("Per-extruder layer heights cannot be used with spiral vase mode."), nullptr, "extruder_layer_height"};
-        for (const PrintObject *object : m_objects) {
-            if (!has_extruder_layer_heights(*object))
-                continue;
-            for (const PrintRegion &region : object->all_regions()) {
-                const PrintRegionConfig &config = region.config();
-                const auto height = [&](unsigned int filament) {
-                    return region_layer_height_for_filament(m_config, config, filament, object->config().layer_height.value);
-                };
-                std::vector<unsigned int> used;
-                region.collect_object_printing_extruders(*this, used);
-                for (unsigned int filament : used)
-                    if (!extruder_layer_height_range(m_config, filament + 1).contains(height(filament + 1)))
-                        return {L("An extruder layer height is outside that extruder's layer height limits."), object, "extruder_layer_height"};
-                if (config.wall_loops.value > 1 &&
-                    std::abs(height(config.outer_wall_filament_id.value) - height(config.inner_wall_filament_id.value)) > EPSILON)
-                    return {L("Inner and outer walls of one part must use matching extruder layer heights."), object, "inner_wall_filament_id"};
-                if ((config.top_shell_layers.value > 0 && std::abs(height(config.top_surface_filament_id.value) - height(config.internal_solid_filament_id.value)) > EPSILON) ||
-                    (config.bottom_shell_layers.value > 0 && std::abs(height(config.bottom_surface_filament_id.value) - height(config.internal_solid_filament_id.value)) > EPSILON))
-                    return {L("Solid infill and top and bottom surfaces of one part must use matching extruder layer heights."), object, "internal_solid_filament_id"};
-            }
-            if (object->slicing_parameters().layer_height < 0.01 - EPSILON)
-                return {L("Extruder layer heights must share a slicing step of at least 0.01 mm."), object, "extruder_layer_height"};
-            if (!object->model_object()->layer_height_profile.get().empty())
-                return {L("Clear variable layer heights before using per-extruder layer heights."), object, "extruder_layer_height"};
-            for (unsigned int filament : object->printing_extruders()) {
-                const double height = extruder_layer_height_for_filament(m_config, filament + 1, object->config().layer_height.value);
-                if (!extruder_layer_height_range(m_config, filament + 1).contains(height))
-                    return {L("An extruder layer height is outside that extruder's layer height limits."), object, "extruder_layer_height"};
-            }
-        }
-    }
 
 
     // A flow ratio of 0 would extrude nothing, and a nil one would write NaN extrusion lengths.
@@ -3995,7 +3953,6 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
                 return {L("Layer height cannot exceed nozzle diameter."), object, "initial_layer_print_height"};
 
             // validate layer_height
-            double layer_height = object_slicing_params.to_base_layer_height(object->config().layer_height.value);
             double layer_height = extruder_layer_height_grid(layer_tools, object->config().layer_height.value, layer_filaments);
             if (layer_height > min_nozzle_diameter)
                 return {L("Layer height cannot exceed nozzle diameter."), object, "layer_height"};
@@ -4055,10 +4012,6 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
 
                 const auto &bridge_width_opt = region.config().bridge_line_width;
                 for (FlowRole bridge_role : { frPerimeter, frInfill, frSolidInfill, frTopSolidInfill }) {
-                    const double nozzle_diameter = nozzle_diameter_for_filament(m_config, region.extruder(bridge_role), this->is_BBL_printer());
-                    const double bridge_width    = m_config.multi_nozzle_diameter_mode.value ?
-                        Flow::extrusion_width_for_nozzle(bridge_width_opt, float(primary_nozzle_diameter(m_full_print_config)), float(nozzle_diameter), true) :
-                        bridge_width_opt.get_abs_value(nozzle_diameter);
                     const double nozzle_diameter = layer_tools.diameter(region.extruder(bridge_role));
                     const double bridge_width    = bridge_width_opt.get_abs_value(nozzle_diameter);
                     if (bridge_width <= 0.)

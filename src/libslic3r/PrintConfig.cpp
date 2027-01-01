@@ -194,6 +194,8 @@ double chosen_nozzle_diameter(const std::vector<std::string>& filament_diameter_
     if (selected.empty() || selected.find(';') != std::string::npos)
         return 0.;
     return std::max(0., string_to_double_decimal_point(selected));
+}
+
 int nozzle_index_for_filament(const PrintConfig &config, int filament_id, bool assigns_tools)
 {
     if (filament_id <= 0)
@@ -214,21 +216,6 @@ int nozzle_index_for_filament(const PrintConfig &config, int filament_id, bool a
 
 double nozzle_diameter_for_filament(const PrintConfig& config, int filament_id, bool assigns_tools)
 {
-    // Multi nozzle diameter mode: the filament's chosen nozzle diameter wins.
-    if (filament_id >= 1)
-        if (const double diameter = chosen_nozzle_diameter(config.filament_diameter_map.values, size_t(filament_id - 1)); diameter > 0.)
-            return diameter;
-    if (config.multi_nozzle_diameter_mode.value)
-        return nozzle_diameter_for_filament(static_cast<const ConfigBase &>(config), unsigned(std::max(0, filament_id)));
-    int extruder = filament_id;
-    const bool explicit_layer_heights = std::any_of(config.extruder_layer_height.values.begin(), config.extruder_layer_height.values.end(),
-                                                    [](double height) { return height > 0.; });
-    const bool manual_layers = explicit_layer_heights &&
-        (config.filament_map_mode == fmmManual || config.filament_map_mode == fmmNozzleManual);
-    if ((assigns_tools || manual_layers) && config.nozzle_diameter.size() > 1 &&
-        filament_id >= 1 && static_cast<size_t>(filament_id - 1) < config.filament_map.size())
-        extruder = starting_extruder_for_filament(config, filament_id);
-    return config.nozzle_diameter.get_at(extruder - 1);
     // Multi nozzle diameter mode: the filament's chosen nozzle diameter wins. The map is only filled
     // in that mode; an empty or multi-valued ("0.4;0.6") entry means not chosen.
     if (filament_id >= 1) {

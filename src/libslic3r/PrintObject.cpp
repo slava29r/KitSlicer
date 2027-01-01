@@ -3409,7 +3409,6 @@ static int shell_layers_on_grid(const PrintObject &object, const PrintRegionConf
     if (layers <= 0 || !has_extruder_layer_heights(object))
         return layers;
     const unsigned int filament = top ? config.top_surface_filament_id.value : config.bottom_surface_filament_id.value;
-    const double height = region_layer_height_for_filament(object.print()->config(), config, filament, object.config().layer_height.value);
     const double height = region_layer_height_for_filament(*object.print(), config, filament, object.config().layer_height.value, object.slicing_parameters().automatic_reference_nozzle);
     const double grid = object.slicing_parameters().layer_height;
     return top ? int(std::ceil(layers * height / grid - EPSILON)) :
@@ -5557,18 +5556,6 @@ SlicingParameters PrintObject::compute_slicing_parameters(double single_diameter
               belt_floor    = hr.floor_params;
           }
           const auto layer_filaments = this->print()->layer_height_filaments();
-          // Multi-diameter mode, as Bambu Studio: a plate printing with one diameter only stacks that nozzle's band
-          // of grid steps into one sliced layer, which is the height the merge would have given every band.
-          const DynamicPrintConfig &full_config = this->print()->full_print_config();
-          int multiplier = 1;
-          if (single_diameter_layering_nozzle > EPSILON)
-              multiplier = int(adaptive_layer_band_size(single_diameter_layering_nozzle, layer_grid_nozzle_diameter(full_config),
-                  m_config.layer_height.value / double(std::max(1, layer_grid_subdivision(full_config)))));
-          m_slicing_params = SlicingParameters::create_from_config(pcfg, m_config, object_height,
-                                                                   this->object_extruders(), shrinkage_compensation,
-                                                                   layer_grid_subdivision(this->print()->full_print_config()),
-                                                                   multiplier, &layer_filaments, this->model_object(), this->print()->m_range_layer_height_grid,
-                                                                   single_diameter_layering_nozzle);
           m_slicing_params = SlicingParameters::create_from_config(*this->print(), m_config, object_height,
                                                                    this->object_extruders(), shrinkage_compensation, &layer_filaments, nullptr, this->print()->m_range_layer_height_grid, 0,
                                                                    single_diameter_layering_nozzle, layer_grid_nozzle_diameter(this->print()->full_print_config()),
@@ -5638,8 +5625,7 @@ SlicingParameters PrintObject::slicing_parameters(const DynamicPrintConfig &full
     // Multi-diameter mode, as Bambu Studio 2.9.2: the interactive variable layer height editor works with the heights
     // the preset is authored in. The slicing parameters of the PrintObject lay them on the grid of the plate.
     print_config.multi_nozzle_diameter_mode.value = false;
-    SlicingParameters params = SlicingParameters::create_from_config(print_config, object_config, object_max_z, object_extruders, object_shrinkage_compensation,
-                                                                     layer_grid_subdivision(full_config), 1, nullptr, &model_object);
+    SlicingParameters params = SlicingParameters::create_from_config(print_config, object_config, object_max_z, object_extruders, object_shrinkage_compensation, nullptr, &model_object);
     params.belt_floor_shear_factor = belt_floor.shear_factor;
     params.belt_floor_from_axis    = belt_floor.from_axis;
     params.belt_floor_z_shift     = belt_floor.z_shift;

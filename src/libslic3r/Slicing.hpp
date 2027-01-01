@@ -39,24 +39,16 @@ struct SlicingParameters
          coordf_t                         object_height,
          const std::vector<unsigned int> &object_extruders,
          const Vec3d                     &object_shrinkage_compensation,
-         // Multi nozzle diameter: the preset's layer height is cut into this many object layers, see
-         // layer_grid_subdivision(full_print_config). 1 keeps slicing unchanged.
-         int                              layer_grid_subdivision = 1,
-         // Grid steps stacked into one sliced layer. 1 unless a plate is sliced straight at one band height.
-         int                              layer_grid_multiplier = 1,
          const std::vector<unsigned int> *print_filaments = nullptr,
          const ModelObject               *model_object = nullptr,
          double                           shared_range_grid = 0.,
-         double                           single_diameter_layering_nozzle = 0.);
+         int                              raft_filament_id = 0,
+         double                           single_diameter = 0.,
+         double                           grid_nozzle = 0.,
+         int                              subdivision = 1);
 
     bool use_extruder_layer_heights = false;
     double automatic_reference_nozzle = 0.;
-    // Multi-diameter mode: the filament the raft is printed with (0: none chosen), and the nozzle
-    // diameter the process preset was authored for.
-    int                              raft_filament_id = 0;
-    double                           preset_nozzle_diameter = 0.;
-    // Multi-diameter mode with one nozzle diameter on the plate, see Print::single_diameter_layering_nozzle().
-    double                           single_diameter_layering_nozzle = 0.;
 
     // Has any raft layers?
     bool        has_raft() const { return raft_layers() > 0; }
@@ -91,13 +83,12 @@ struct SlicingParameters
     int         layer_grid_subdivision { 1 };
     // Grid steps stacked into one sliced layer, see create_from_config().
     int         layer_grid_multiplier { 1 };
+    bool        single_diameter_layering { false };
     coordf_t    to_base_layer_height(coordf_t height) const
         { return height * coordf_t(layer_grid_multiplier > 0 ? layer_grid_multiplier : 1) /
                  coordf_t(layer_grid_subdivision > 0 ? layer_grid_subdivision : 1); }
     coordf_t    to_layer_height_limit(coordf_t height) const
         { return height / coordf_t(layer_grid_subdivision > 0 ? layer_grid_subdivision : 1); }
-    // True when a multi-diameter plate uses one nozzle diameter and is sliced straight at that nozzle's layer height.
-    bool        single_diameter_layering { false };
     // Minimum / maximum layer height, to be used for the automatic adaptive layer height algorithm,
     // or by an interactive layer height editor.
     coordf_t    min_layer_height { 0 };
@@ -107,6 +98,13 @@ struct SlicingParameters
     // First layer height of the print, this may be used for the first layer of the raft
     // or for the first layer of the print.
     coordf_t    first_print_layer_height { 0 };
+    // Multi-diameter mode (Bambu Studio): an automatic raft is pinned to one filament and sized for its nozzle.
+    // 0 keeps the raft on the "don't care" filament and the first print layer height.
+    coordf_t    raft_first_layer_height { 0 };
+    int         raft_filament_id { 0 };
+    coordf_t    raft_nozzle_diameter { 0 };
+    int         raft_interface_filament_id { 0 };
+    coordf_t    raft_interface_nozzle_diameter { 0 };
 
     // Thickness of the first layer. This is either the first print layer thickness if printed without a raft,
     // or a bridging flow thickness if printed over a non-soluble raft,
@@ -165,12 +163,12 @@ inline bool equal_layering(const SlicingParameters &sp1, const SlicingParameters
             sp1.contact_raft_layer_height           == sp2.contact_raft_layer_height            &&
             sp1.layer_height                        == sp2.layer_height                         &&
             sp1.automatic_reference_nozzle          == sp2.automatic_reference_nozzle           &&
-            sp1.layer_grid_subdivision              == sp2.layer_grid_subdivision               &&
-            sp1.layer_grid_multiplier               == sp2.layer_grid_multiplier                &&
-            sp1.single_diameter_layering            == sp2.single_diameter_layering             &&
-            // Orca: min/max_layer_height only bound a variable layer height, whose profiles Print::validate() compares separately.
+            // Orca: the layer height limits of each object's extruders only bound a variable layer height,
+            // and the layers it gives are compared on their own. With a fixed layer height the limits
+            // leave the layers alone, so objects whose extruders allow different ranges still share them.
 //            sp1.max_suport_layer_height             == sp2.max_suport_layer_height              &&
             sp1.first_print_layer_height            == sp2.first_print_layer_height             &&
+            sp1.raft_first_layer_height             == sp2.raft_first_layer_height              &&
             sp1.first_object_layer_height           == sp2.first_object_layer_height            &&
             sp1.first_object_layer_bridging         == sp2.first_object_layer_bridging          &&
             // BBS: following  are not required for equal layer height.
