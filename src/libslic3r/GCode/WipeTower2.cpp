@@ -48,6 +48,12 @@
 
 namespace Slic3r
 {
+static float ram_row_depth(float length, float width, float line_width, float step, float spacing)
+{
+    return (int(length / width) + 1) * (line_width * step) * spacing;
+}
+
+
 
 constexpr float         flat_iron_speed                = 10.f * 60.f;
 static const double     wipe_tower_wall_infill_overlap = 0.0;
@@ -2921,9 +2927,6 @@ float WipeTower2::estimate_tower_depth(const std::vector<ToolChangePlan>& tool_c
         depth += change_depth.ramming + change_depth.wiping;
     }
     return depth;
-static float ram_row_depth(float length, float width, float line_width, float step, float spacing)
-{
-    return (int(length / width) + 1) * (line_width * step) * spacing;
 }
 
 // A dedicated shell can be recalled at each distinct printing Z of the other tools.
