@@ -237,8 +237,6 @@ public:
     // filament switch installed
     bool  IsRackConnected() const { return m_rack_connected; }
 
-    // rack AMS (H3C AMS-3H / AMS-B)
-    bool  IsRackAms() const { return m_ams_type == ZMULTI_A || m_ams_type == ZMULTI_B; }
 
     // slots
     int   GetSlotCount() const;
@@ -353,7 +351,6 @@ private:
     std::optional<DrySettings> m_dry_settings;
 
     std::map<int, DevAmsZone> m_zones;
-    std::map<int, DevAmsZone> m_zones; // H3C_DATA_LAYER
 };
 
 /**

@@ -182,7 +182,6 @@ static std::unordered_map<int, wxString> s_ams_display_formats = {
     {DevAms::N3S,      "AMS HT-%d"},
     {DevAms::ZMULTI_A, "AMS-3H"},
     {DevAms::ZMULTI_B, "AMS-3P"}
-    {DevAms::ZMULTI_B, "AMS-B"}
 };
 
 wxString DevAms::GetDisplayName() const
@@ -309,6 +308,8 @@ int DevAms::GetTrayId(int slot_id) const
     }
 
     return -1;
+}
+
 bool DevAms::IsTrayBitSet(std::uint64_t mask, int slot_id) const
 {
     const int ams_id = std::atoi(m_ams_id.c_str());

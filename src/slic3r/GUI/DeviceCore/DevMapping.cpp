@@ -137,9 +137,6 @@ namespace Slic3r
             {
                 result.id = 28 + slot_id; // rack AMS, as Bambu Studio
             }
-            else if (type == DevAms::ZMULTI_B)
-            {
-                result.id = 37 + slot_id;
             else if (type == DevAmsType::ZMULTI_B)
             {
                 result.id = AMS_3P_TRAY_INDEX_OFFSET + slot_id;

@@ -4535,44 +4535,11 @@ void StatusPanel::update_ams(MachineObject *obj)
             for (auto tray_it = ams_it->second->GetTrays().begin(); tray_it != ams_it->second->GetTrays().end(); tray_it++) {
                 std::string tray_id     = tray_it->first;
                 int         tray_id_int = atoi(tray_id.c_str());
-                // new protocol
-                if (ams_id_int < 128) {
-                    if (ams_it->second->IsRackAms()) {
-                        // Rack AMS (H3C): reading bit 28+slot / 37+slot, as Bambu Studio DevAms::GetTrayId.
-                        const int bit = ams_it->second->GetTrayId(tray_id_int);
-                        if (bit >= 0 && bit < 64 && (obj->tray_reading_bits & (1LL << bit)) != 0) {
-                            m_ams_control->PlayRridLoading(ams_id, tray_id);
-                        } else {
-                            m_ams_control->StopRridLoading(ams_id, tray_id);
-                        }
-                    } else if (ams_it->second->IsAmsLiteMixed()) {
-                        // Mixed AMS-Lite (A2L / N9) RFID-reading bits occupy positions 24..27.
-                        if ((obj->tray_reading_bits & (1LL << (AMS_LITE_MIXED_TRAY_INDEX_OFFSET + tray_id_int))) != 0) {
-                            m_ams_control->PlayRridLoading(ams_id, tray_id);
-                        } else {
-                            m_ams_control->StopRridLoading(ams_id, tray_id);
-                        }
-                    } else if ((obj->tray_reading_bits & (1LL << (ams_id_int * 4 + tray_id_int))) != 0) {
-                        m_ams_control->PlayRridLoading(ams_id, tray_id);
-                    } else {
-                        m_ams_control->StopRridLoading(ams_id, tray_id);
-                    }
-                } else {
-                    long long check_flag = (1LL << (16 + ams_id_int - 128));
-                    if ((obj->tray_reading_bits & check_flag) != 0) {
-                        m_ams_control->PlayRridLoading(ams_id, tray_id);
-                    } else {
-                        m_ams_control->StopRridLoading(ams_id, tray_id);
-                    }
                 if (ams_it->second->IsTrayBitSet(obj->tray_reading_bits, tray_id_int)) {
                     m_ams_control->PlayRridLoading(ams_id, tray_id);
                 } else {
                     m_ams_control->StopRridLoading(ams_id, tray_id);
                 }
-                if (DevUtil::get_flag_bits(obj->tray_reading_bits, ams_it->second->GetTrayBitIndex(tray_id_int)))
-                    m_ams_control->PlayRridLoading(ams_id, tray_id);
-                else
-                    m_ams_control->StopRridLoading(ams_id, tray_id);
             }
         } catch (...) {}
     }

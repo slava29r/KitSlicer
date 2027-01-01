@@ -177,6 +177,8 @@ TEST_CASE("A unit sent as an AMS keeps each slot's reported level", "[DevFilaSys
     CHECK(info.get_humidity_display_idx() == -1);
     info.ams_humidity = 3;
     CHECK(info.get_humidity_display_idx() == 3);
+}
+
 TEST_CASE("AMS-3P status preserves tray bits above 32", "[DevFilaSystem]")
 {
     MachineObject obj(nullptr, nullptr, "test", "test_dev", "127.0.0.1");

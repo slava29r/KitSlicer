@@ -64,10 +64,6 @@ enum DevAmsType : int
     AMS_LITE_MIXED = 5, // AMS-Lite for N9
     ZMULTI_A = 6,       // rack AMS "AMS-3H" (H3C), 9 slots
     ZMULTI_B = 7,       // rack AMS "AMS-3P", 9 slots
-    ZMULTI_A = 6,       // H3C AMS 3H, nine slots
-    ZMULTI_B = 7,
-    ZMULTI_B = 7,       // AMS-3P
-    ZMULTI_B = 7,       // rack AMS "AMS-B", 9 slots
 };
 
 enum DevFilamentStep

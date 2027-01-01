@@ -786,6 +786,8 @@ TEST_CASE("Only an unbound or another preset's LAN entry moves to the active pri
     machine.dev_connection_type = connection;
 
     CHECK(DeviceManager::local_machine_needs_rebind(machine, "snapmaker") == expected);
+}
+
 TEST_CASE("H3C AMS 3H status preserves all nine tray presence bits", "[H3C][DeviceManager][integration]")
 {
     ScopedAppConfig app_config;

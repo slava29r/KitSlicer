@@ -715,7 +715,6 @@ void DevNozzleSystemParser::ParseV2_0(const json& device_json, DevNozzleSystem* 
                 nozzle_obj.m_addr_id = njon["addr_id"].get<int>();
             }
             }
-            }
 
             if (DevUtil::get_hex_bits(njon["id"].get<int>(), 1) == 1)
             {
@@ -779,9 +778,6 @@ std::optional<DevAmsSlotId> DevNozzleSystem::GetBindAmsSlot(const DevNozzle& noz
     if (!nozzle.GetAddrId().has_value()) { return std::nullopt; }
     const int addr = nozzle.GetAddrId().value();
 
-    // 2. the slot with the same index on the AMS the printer reports as connected to the rack
-    for (const auto& [ams_id, ams] : fila_sys->GetAmsList()) {
-        if (ams && ams->IsRackConnected()) {
     // 2. the AMS slot with the same index, when the AMS has one slot per rack position
     for (const auto& [ams_id, ams] : fila_sys->GetAmsList()) {
         if (ams && ams->GetSlotCount() == m_nozzle_rack->GetTotalRackNozzleCount()) {

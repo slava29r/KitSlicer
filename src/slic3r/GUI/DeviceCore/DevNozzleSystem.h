@@ -120,8 +120,6 @@ using DevAmsSlotId = std::pair<int, int>; // H3C_DATA_LAYER (same as DevDefs.h)
        enum class NozzleTempStatus : int { Idle = 0, Heating = 1, Keeping = 2, Cooling = 3 };
        // The address the printer reports for this hotend ("addr_id"), which is its dock number minus one, also while
        // the hotend is on the toolhead.
-       // H3C_DATA_LAYER: direct-connected rack (ZMULTI_A / H3C) fields, ported from Bambu Studio
-       enum class NozzleTempStatus : int { Idle = 0, Heating = 1, Keeping = 2, Cooling = 3 };
        std::optional<int> GetAddrId() const { return m_addr_id; }
        bool IsToolConnected() const { return m_hc_state; }
        int  GetCurrentTemp() const { return m_current_temp; }
@@ -242,11 +240,6 @@ using DevAmsSlotId = std::pair<int, int>; // H3C_DATA_LAYER (same as DevDefs.h)
         // spool (255 - addr_id). Auto For Match puts a filament on a hotend that can already reach a matching spool,
         // so these are the spools it matches against. In address order; empty without a direct-connected rack.
         std::vector<RackHotendSlot> GetRackHotendSlots() const;
-        // H3C_DATA_LAYER: lookups for the direct-connected rack (H3C)
-        std::optional<DevNozzle>    GetNozzleByAddrId(int addr_id) const;   // rack or mounted nozzle at this address
-        std::optional<DevAmsSlotId> GetBindAmsSlot(const DevNozzle& nozzle) const; // Studio sTraverseBindAmsSlot
-        std::optional<int>          GetMountedNozzleAddrId(int ext_id = 0) const;  // address of the nozzle on the toolhead
-
        int GetReadingIdx() const { return m_reading_idx; }
        int GetReadingCount() const { return m_reading_count; }
 

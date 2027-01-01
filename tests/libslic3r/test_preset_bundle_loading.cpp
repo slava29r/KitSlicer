@@ -10910,6 +10910,8 @@ TEST_CASE("A full config assembles with two filaments loaded", "[PresetBundle][F
     const auto *opt = out.option<ConfigOptionFloats>("filament_first_layer_z_offset");
     REQUIRE(opt != nullptr);
     CHECK(opt->size() == 2);
+}
+
 TEST_CASE("A printer with mixed default rack counts starts in Hybrid flow mode", "[Preset][Bundle][H3C]")
 {
     PresetBundle bundle;

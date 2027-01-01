@@ -317,17 +317,7 @@ public:
 
     //AmsTray vt_tray;                        // virtual tray
     // 64-bit: on Windows `long` is 32-bit and newer printers (e.g. H3C) report bits above 31.
-    long long ams_exist_bits = 0;
-    long long tray_exist_bits = 0;
-    long long tray_is_bbl_bits = 0;
-    long long tray_read_done_bits = 0;
-    long long tray_reading_bits = 0;
-    uint64_t ams_exist_bits = 0;
-    uint64_t tray_exist_bits = 0;
-    uint64_t tray_is_bbl_bits = 0;
-    uint64_t tray_read_done_bits = 0;
-    uint64_t tray_reading_bits = 0;
-    long  ams_exist_bits = 0;
+    std::uint64_t ams_exist_bits = 0;
     std::uint64_t tray_exist_bits = 0;
     std::uint64_t tray_is_bbl_bits = 0;
     std::uint64_t tray_read_done_bits = 0;

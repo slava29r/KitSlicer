@@ -5329,8 +5329,6 @@ void SelectMachineDialog::update_show_status(MachineObject* obj_)
     // shows the actual count.
     int max_color = obj_->get_max_filament_color_count();
     if (max_color < 16) max_color = 16;
-    // Slicing resolves mixed colors to their source filaments. Only physical spools use printer slots.
-    if (m_print_type != PrintFromType::FROM_SDCARD_VIEW && wxGetApp().preset_bundle->num_physical_filaments() > static_cast<size_t>(max_color)) {
     // Slicing resolves mixed slots to their physical filaments before sending the job.
     if (wxGetApp().preset_bundle->num_physical_filaments() > (size_t)max_color && m_print_type != PrintFromType::FROM_SDCARD_VIEW) {
         if (!obj_->is_enable_ams_np && !obj_->is_enable_np)

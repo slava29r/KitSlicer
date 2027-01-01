@@ -109,7 +109,6 @@ uint32_t DevUtil::get_flag_bits_no_border(std::string str, int start_idx, int co
 }
 
 
-int DevUtil::get_flag_bits(long long num, int start, int count, int base)
 int DevUtil::get_flag_bits(uint64_t num, int start, int count, int base)
 {
     if (start < 0 || start >= 64 || count <= 0 || count > 32 || count > 64 - start)
@@ -196,6 +195,27 @@ std::string DevJsonValParser::get_longlong_val(const nlohmann::json& j)
     }
 
     return std::string();
+}
+
+void DevJsonValParser::ParseLongLongVal(const nlohmann::json& j, std::uint64_t& val, int base)
+{
+    try
+    {
+        if (j.is_number())
+        {
+            val = j.get<std::uint64_t>();
+            return;
+        }
+        else if (j.is_string())
+        {
+            val = std::stoull(j.get<std::string>(), nullptr, base);
+            return;
+        }
+    }
+    catch (const std::exception& e)
+    {
+        BOOST_LOG_TRIVIAL(error) << __FUNCTION__ << ": " << e.what();
+    }
 }
 
 void DevJsonValParser::ParseLongLongVal(const nlohmann::json& j, long long& val, int base)

@@ -1017,7 +1017,6 @@ int Tab::switch_selection() const
     return -1;
 }
 
-void Tab::parse_extruder_selection(int selection, int &extruder_id, NozzleVolumeType &nozzle_type)
 static std::vector<NozzleVolumeType> extruder_tab_flow_types(const PresetBundle &bundle, int extruder_id)
 {
     const auto *types = bundle.project_config.option<ConfigOptionEnumsGeneric>("nozzle_volume_type");

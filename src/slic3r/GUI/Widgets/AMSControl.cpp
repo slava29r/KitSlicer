@@ -826,34 +826,6 @@ void AMSControl::CreateAmsSingleNozzle(const std::string &series_name, const std
         AddAms(single_info, series_name, printer_type, AMSPanelPos::RIGHT_PANEL);
     }
 
-    std::string preferred_ext_id;
-    if (m_ext_info.size() > 1) {
-        // Extra external spool holders (e.g. H3C virtual slots 247..255): list every external slot,
-        // two per page on the right panel, as Bambu Studio's CreateAmsSingleNozzle does.
-        for (const auto &info : m_ext_info) {
-            single_info.push_back(info);
-            m_item_ids[MAIN_EXTRUDER_ID].push_back(info.ams_id);
-            if (preferred_ext_id.empty() && !info.cans.empty() && !info.cans[0].material_name.empty()) {
-                preferred_ext_id = info.ams_id; // first loaded external slot
-            }
-            if (single_info.size() == MAX_AMS_NUM_IN_PANEL) {
-                pair_id.push_back(std::make_pair(single_info[0].ams_id, single_info[1].ams_id));
-                AddAms(single_info, series_name, printer_type, AMSPanelPos::RIGHT_PANEL);
-                AddAmsPreview(single_info, AMSPanelPos::RIGHT_PANEL);
-                single_info.clear();
-            }
-        }
-        if (single_info.size() > 0) {
-            AddAms(single_info, series_name, printer_type, AMSPanelPos::RIGHT_PANEL);
-            AddAmsPreview(single_info, AMSPanelPos::RIGHT_PANEL);
-            single_info.clear();
-        }
-    }
-    else {
-        single_info.push_back(m_ext_info[0]);
-        m_item_ids[MAIN_EXTRUDER_ID].push_back(single_info[0].ams_id);
-        AddAms(single_info, series_name, printer_type, AMSPanelPos::RIGHT_PANEL);
-    }
     auto left_init_mode = findFirstMode(AMSPanelPos::LEFT_PANEL);
     auto right_init_mode = findFirstMode(AMSPanelPos::RIGHT_PANEL);
 

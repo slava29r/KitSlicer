@@ -26,7 +26,7 @@ void DevNozzleRack::Reset()
 {
     m_position = RACK_POS_UNKNOWN;
     m_status = RACK_STATUS_UNKNOWN;
-    m_rack_type = -1;
+    m_rack_type = RackType::None;
     m_rack_cali_detail_bits = 0;
     m_rack_nozzles.clear();
 }
@@ -128,11 +128,6 @@ void DevNozzleRack::ParseRackInfo(const nlohmann::json& rack_info)
 
 void DevNozzleRack::ParseRackInfoV1_0(const nlohmann::json& rack_info)
 {
-    // As in Bambu Studio: bits 1-4 of "info2" hold the rack type.
-    const auto info2 = rack_info.find("info2");
-    if (info2 != rack_info.end() && info2->is_number_integer() && info2->get<int>() >= 0)
-        m_rack_type = DevUtil::get_flag_bits(info2->get<int>(), 1, 4);
-
     DevJsonValParser::ParseVal(rack_info, "stat", m_status, RACK_STATUS_UNKNOWN);
     if (m_status < RACK_STATUS_UNKNOWN || m_status >= RACK_STATUS_END)
     {
@@ -165,14 +160,6 @@ void DevNozzleRack::ParseRackInfoV1_0(const nlohmann::json& rack_info)
     }
 }
 
-int DevNozzleRack::GetTotalRackNozzleCount() const
-{
-    // One position per external spool the printer reports, so 0 until the external spools are reported.
-    if (!IsDirectConnectedRack())
-        return 0;
-    MachineObject* obj = m_nozzle_system ? m_nozzle_system->GetOwner() : nullptr;
-    return obj ? (int) obj->vt_slot.size() : 0;
-// H3C_DATA_LAYER
 int DevNozzleRack::GetTotalRackNozzleCount() const
 {
     if (m_rack_type == RackType_AB) {

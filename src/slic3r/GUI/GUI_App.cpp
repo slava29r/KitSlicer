@@ -5576,6 +5576,7 @@ wxString GUI_App::transition_tridid(int trid_id, const MachineObject* obj) const
             if (ams && ams->IsRackConnected())
                 return wxString::Format("%d", tray->second.second + 1);
         }
+    }
     if (trid_id >= AMS_3P_TRAY_INDEX_OFFSET && trid_id < AMS_3P_TRAY_INDEX_OFFSET + 7)
         return wxString::Format("AMS-3P-%d", trid_id - AMS_3P_TRAY_INDEX_OFFSET + 1);
 
@@ -5584,9 +5585,6 @@ wxString GUI_App::transition_tridid(int trid_id, const MachineObject* obj) const
         assert(0);
         return _L("Ext");
     }
-
-    if (trid_id == VIRTUAL_TRAY_MAIN_ID || trid_id == VIRTUAL_TRAY_DEPUTY_ID)
-        return _L("Ext");
 
     wxString maping_dict[] = { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z" };
 
