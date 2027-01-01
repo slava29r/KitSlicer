@@ -1511,13 +1511,12 @@ void ToolOrdering::fill_wipe_tower_partitions(const PrintConfig &config, coordf_
     // height. A tower layer that thin cannot be printed, and a purge sized for it runs up to hundreds
     // of mm long, so it joins the tower layer below. EPSILON keeps layers sliced at exactly the
     // printer's minimum height apart when their sums round down.
-    const double min_tower_layer_height = calc_min_layer_height(config);
     // A compacted tower folds a skipped layer into the next one (fold_skipped_wipe_tower_layers()), so a sliver above it need not join it.
     const bool   tower_compacted         = wipe_tower_sparse_layers_skipped(config);
     coordf_t     printed_tower_z_last    = -1.; // the last tower layer after the first that changes tools
     // Multi-diameter mode slices on a grid finer than any nozzle prints, and its tower merges those grid steps
     // into slabs itself as Bambu Studio's does, one result per layer: no layer joins there.
-    const double min_tower_layer_height = config.multi_nozzle_diameter_mode.value ? 0. : std::max(calc_min_layer_height(config), 1e-3);
+    const double min_tower_layer_height = config.multi_nozzle_diameter_mode.value ? 0. : calc_min_layer_height(config);
     coordf_t     wipe_tower_print_z_last = 0.;
     // The layer that finishes the current tower layer, and whether any layer of it changes tools.
     LayerTools  *tower_layer_end         = nullptr;
