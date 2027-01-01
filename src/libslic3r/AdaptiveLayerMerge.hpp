@@ -24,7 +24,8 @@ bool has_extruder_layer_heights(const PrintConfig &config);
 bool has_extruder_layer_heights(const PrintConfig &config, const std::vector<unsigned int> &used_filaments);
 bool has_extruder_layer_heights(const PrintObject &object);
 bool independent_support_layers(const PrintConfig &config, const SlicingParameters &params);
-double extruder_layer_height_for_filament(const PrintConfig &config, unsigned int filament, double fallback);
+double mixed_layer_reference_nozzle(const PrintConfig &config, const std::vector<unsigned int> &used_filaments);
+double extruder_layer_height_for_filament(const PrintConfig &config, unsigned int filament, double fallback, double automatic_reference_nozzle = 0.);
 bool has_range_extruder_layer_height(const PrintConfig &config, const PrintRegionConfig &region, unsigned int filament);
 std::vector<int> compatible_rack_height_slots(const PrintConfig &config, unsigned int filament);
 // Send has already checked diameter and flow. Filament is one-based, rack positions are zero-based.
@@ -164,7 +165,7 @@ std::vector<AdaptiveLayerBand> build_adaptive_layer_bands(
     const std::vector<double>      &layer_heights,
     size_t                          band_size,
     const AdaptiveLayerHeightRange &height_range,
-    const std::vector<uint8_t>     &band_tops = {});
+    const std::vector<uint8_t>     &band_tops = {}, bool separate_first_layer = false);
 
 // Tail recovery may pin a band top on a layer this nozzle never owns (the geometric stack top after
 // a colour disappears). Pull top_idx down to the last layer in the band that still has material,

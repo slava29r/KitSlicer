@@ -49,6 +49,7 @@ struct SlicingParameters
          double                           single_diameter_layering_nozzle = 0.);
 
     bool use_extruder_layer_heights = false;
+    double automatic_reference_nozzle = 0.;
     // Multi-diameter mode: the filament the raft is printed with (0: none chosen), and the nozzle
     // diameter the process preset was authored for.
     int                              raft_filament_id = 0;
@@ -162,6 +163,7 @@ inline bool equal_layering(const SlicingParameters &sp1, const SlicingParameters
             sp1.interface_raft_layer_height         == sp2.interface_raft_layer_height          &&
             sp1.contact_raft_layer_height           == sp2.contact_raft_layer_height            &&
             sp1.layer_height                        == sp2.layer_height                         &&
+            sp1.automatic_reference_nozzle          == sp2.automatic_reference_nozzle           &&
             sp1.layer_grid_subdivision              == sp2.layer_grid_subdivision               &&
             sp1.layer_grid_multiplier               == sp2.layer_grid_multiplier                &&
             sp1.single_diameter_layering            == sp2.single_diameter_layering             &&

@@ -1806,6 +1806,68 @@ static double cfg_float(const ConfigBase& c, const char* key, double def)
 
 // Prepare per-extruder flush matrices. The prime_volume_mode==pvmFast branch: Default reads
 // flush_multiplier, Fast reads flush_multiplier_fast.
+// Prepare per-extruder flush matrices. The prime_volume_mode==pvmFast branch: Default reads
+// flush_multiplier, Fast reads flush_multiplier_fast.
+static std::vector<FlushMatrix> prepare_flush_matrices(const PrintConfig& print_config)
+{
+    size_t extruder_nums = print_config.nozzle_diameter.values.size();
+    size_t filament_nums = print_config.filament_colour.values.size();
+    std::vector<FlushMatrix> nozzle_flush_mtx;
+    for (size_t nozzle_id = 0; nozzle_id < extruder_nums; ++nozzle_id) {
+        std::vector<float> flush_matrix(cast<float>(get_flush_volumes_matrix(print_config.flush_volumes_matrix.values, nozzle_id, extruder_nums)));
+        std::vector<std::vector<float>> wipe_volumes;
+        for (unsigned int i = 0; i < filament_nums; ++i)
+            wipe_volumes.push_back(std::vector<float>(flush_matrix.begin() + i * filament_nums, flush_matrix.begin() + (i + 1) * filament_nums));
+        nozzle_flush_mtx.emplace_back(wipe_volumes);
+    }
+
+    // Fast purge mode uses flush_multiplier_fast; Default is inert.
+    auto flush_multiplies = (print_config.prime_volume_mode == PrimeVolumeMode::pvmFast) ? print_config.flush_multiplier_fast.values
+                                                                                         : print_config.flush_multiplier.values;
+    flush_multiplies.resize(extruder_nums, 1);
+    for (size_t nozzle_id = 0; nozzle_id < extruder_nums; ++nozzle_id) {
+        for (auto& vec : nozzle_flush_mtx[nozzle_id]) {
+            for (auto& v : vec)
+                v *= flush_multiplies[nozzle_id];
+        }
+    }
+    return nozzle_flush_mtx;
+}
+
+// Multi-diameter mode: one nozzle per rack slot of the printer's nozzle inventory, indexed by the slot the
+// firmware addresses. A slot without a usable nozzle stays in the list, marked as not installed, so the
+// indices keep matching the rack.
+static std::vector<MultiNozzleUtils::NozzleInfo> multi_diameter_nozzle_list(const ConfigBase &config)
+{
+    const auto *diameters = config.option<ConfigOptionFloats>("extruder_nozzle_diameter");
+    const auto *types     = config.option<ConfigOptionEnumsGeneric>("extruder_nozzle_volume_type");
+    const auto *slots     = config.option<ConfigOptionInts>("extruder_nozzle_slot");
+    const auto *statuses  = config.option<ConfigOptionInts>("extruder_nozzle_status");
+    if (!diameters || !types || diameters->size() != types->size())
+        throw SlicingError(_L("Multi-diameter mode requires an installed nozzle inventory."));
+    std::vector<MultiNozzleUtils::NozzleInfo> result;
+    for (size_t row = 0; row < diameters->size(); ++row) {
+        const int slot = slots && slots->size() == diameters->size() ? slots->values[row] : int(row);
+        if (slot < 0 || slot >= 7)
+            throw SlicingError(_L("Multi-diameter mode has an invalid nozzle slot."));
+        while (result.size() <= size_t(slot)) {
+            MultiNozzleUtils::NozzleInfo empty;
+            empty.diameter    = "0";
+            empty.volume_type = nvtStandard;
+            empty.extruder_id = 0;
+            empty.group_id    = int(result.size());
+            empty.installed   = false;
+            result.emplace_back(std::move(empty));
+        }
+        MultiNozzleUtils::NozzleInfo &nozzle = result[slot];
+        nozzle.diameter    = format_diameter_to_str(diameters->values[row]);
+        nozzle.volume_type = NozzleVolumeType(types->values[row]);
+        nozzle.installed   = diameters->values[row] > 0. &&
+            (!statuses || statuses->size() != diameters->size() || statuses->values[row] == int(NozzleSlotStatus::Normal));
+    }
+    return result;
+}
+
 // A user may pin just the filaments whose otherwise interchangeable slots need different layer schedules.
 // Empty entries (-1) stay automatic. Check explicit choices against the physical
 // rack before automatic grouping can add virtual nozzles for excess filaments.

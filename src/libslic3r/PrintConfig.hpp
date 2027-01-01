@@ -2393,6 +2393,7 @@ PRINT_CONFIG_CLASS_DEFINE_VIRTUAL(
     ((ConfigOptionEnumsGeneric,        extruder_nozzle_volume_type))
     ((ConfigOptionFloats,              extruder_nozzle_diameter))
     ((ConfigOptionInts,                extruder_nozzle_slot))
+    ((ConfigOptionInts,                extruder_nozzle_status))
     // Printer flag: whether the printer offers the fast-purge mode selector.
     // Default false; no shipping profile sets it, so the fast-purge UI stays hidden.
     ((ConfigOptionBool,                support_fast_purge_mode))
