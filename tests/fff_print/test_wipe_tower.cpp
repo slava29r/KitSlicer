@@ -1682,6 +1682,57 @@ TEST_CASE("Prime tower brim is printed once on the first layer", "[WipeTower]")
     check(true, true);
 }
 
+TEST_CASE("Prime tower brim is printed once on the first layer (4 filaments, monolithic, no sparse)", "[WipeTower]")
+{
+    // WO_test.3mf shape: Type 2, monolithic base, no sparse layers, first-layer
+    // height 0.25 / layer height 0.2, 4 filaments, brim width 6, prime volume 10.
+    // The first tower layer is a folded sparse run, so the monolithic purge
+    // brim in tool_change() and the wall-outline brim in finish_layer() landed
+    // on the same layer. Count sections in the generated G-code.
+    const auto count = [](const std::string &gcode, const char *marker) {
+        size_t n = 0;
+        for (size_t pos = gcode.find(marker); pos != std::string::npos; pos = gcode.find(marker, pos + 1))
+            ++n;
+        return n;
+    };
+    DynamicPrintConfig config = wipe_tower_toolchange_config("marlin");
+    // wipe_tower_toolchange_config is 2 filaments; rebuild with 4.
+    config = multifilament_config(4, {
+        { "sparse_infill_filament_id",  1 },
+        { "internal_solid_filament_id", 1 },
+        { "top_surface_filament_id",    1 },
+        { "bottom_surface_filament_id", 1 },
+        { "outer_wall_filament_id",     2 },
+        { "inner_wall_filament_id",     2 },
+        { "enable_prime_tower",         true },
+        { "wipe_tower_x",               50 },
+        { "wipe_tower_y",               50 },
+        { "layer_height",               0.2 },
+        { "initial_layer_print_height", 0.25 },
+        { "gcode_flavor",               "marlin" },
+    });
+    config.set_deserialize_strict({
+        { "wipe_tower_wall_type",           "rectangle" },
+        { "prime_volume",                   "10" },
+        { "purge_in_prime_tower",           "0" },
+        { "single_extruder_multi_material", "0" },
+        { "prime_tower_monolithic_base",    "1" },
+        { "wipe_tower_no_sparse_layers",    "1" },
+        { "wipe_tower_use_first_layer_height", "1" },
+        { "prime_tower_width",              "15" },
+        { "prime_tower_brim_width",         "6" },
+        { "prime_tower_brim_object_gap",    "-0.1" },
+        { "prime_tower_brim_flow_ratio",    "1.1" },
+        { "filament_prime_volume",          "45,45,45,45" },
+    });
+    config.set_key_value("filament_type", new ConfigOptionStrings{"PETG", "PETG", "PETG", "PLA"});
+    const std::string gcode_str = slice_with_prime_tower(config);
+    CAPTURE(count(gcode_str, "WIPE_TOWER_BRIM_START"), count(gcode_str, "MONOLITHIC_BASE_START"));
+    CHECK(count(gcode_str, "WIPE_TOWER_BRIM_START") + count(gcode_str, "MONOLITHIC_BASE_START") == 1);
+    CHECK(count(gcode_str, "WIPE_TOWER_BRIM_START") <= 1);
+    CHECK(count(gcode_str, "MONOLITHIC_BASE_START") <= 1);
+}
+
 TEST_CASE("The multimaterial prime tower names the rammed filament and points at ramming", "[WipeTower]")
 {
     DynamicPrintConfig config = multimaterial_tower_config(true);
