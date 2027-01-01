@@ -3027,7 +3027,6 @@ void generate_support_toolpaths(
                             support_params, sheath, no_sort);
                 }
             };
-            extrude_base(base_layer);
             for (auto &item : layer_cache.additional_base)
                 extrude_base(*item);
 

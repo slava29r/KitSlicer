@@ -7332,6 +7332,9 @@ void Print::_make_wipe_tower()
         }
 
         wipe_tower.set_used_filament_ids(std::vector<int>(used_filament_ids.begin(), used_filament_ids.end()));
+        // Per-tool heights: reserve each strip's height on the tower grid (as in PurgeTower::build).
+        wipe_tower.set_tool_layer_heights(m_config, m_default_object_config.layer_height.value,
+                                          m_wipe_tower_data.tool_ordering.all_extruders());
 
         std::vector<int> categories;
         for (size_t i = 0; i < m_config.filament_adhesiveness_category.values.size(); ++i) {

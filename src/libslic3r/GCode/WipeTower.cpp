@@ -5015,7 +5015,7 @@ WipeTower::ToolChangeResult WipeTower::finish_block_solid(const WipeTowerBlock &
     float       extrusion_height = slab_height;
     float       e_flow = slab_height * (fill_width - slab_height * (1.f - float(M_PI) / 4.f)) / filament_area_val;
     const float e_flow_02 = 0.2f * (fill_width - 0.2f * (1.f - float(M_PI) / 4.f)) / filament_area_val;
-    if (!m_merged_slabs_active && m_cur_layer_id > 1 &&
+    if (!m_merged_slabs_active && m_tool_band_steps.empty() && m_cur_layer_id > 1 &&
         block.layers_type[m_cur_layer_id - 1] == WipeTowerLayerType::Normal && e_flow < e_flow_02) {
         extrusion_height = 0.2f;
         e_flow = e_flow_02;
