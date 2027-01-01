@@ -137,11 +137,6 @@ using DevAmsSlotId = std::pair<int, int>; // H3C_DATA_LAYER (same as DevDefs.h)
        std::string GetSerialNumber() const;// the hotend's own "sn", else the one in its firmware info
        void SetStatus(int stat) { m_stat = stat; }
 
-       // P3C (Bambu Studio 2.9.2): the hotend's rack address, whether docked or on the toolhead, the AMS slot
-       // feeding it now ("snow"), and the AMS units bound to it ("bind_ams"). Other printers don't send them.
-       std::optional<int>          GetAddrId() const { return m_addr_id; }
-       std::optional<DevAmsSlotId> GetSlotNowId() const { return m_slot_now; }
-       const std::vector<int>&     GetBindAms() const { return m_bind_ams; }
 
    private:
        int  GetTotalExtruderCount() const;
@@ -151,9 +146,6 @@ using DevAmsSlotId = std::pair<int, int>; // H3C_DATA_LAYER (same as DevDefs.h)
        bool m_is_exist = true; // the hotend's bit in the "exist" mask; true when the printer sends no mask
        ToolKind m_tool_kind = ToolKind::Hotend;
 
-       std::optional<int>          m_addr_id;
-       std::optional<DevAmsSlotId> m_slot_now;
-       std::vector<int>            m_bind_ams;
 
        int   m_stat = 0;
        float m_wear = 0.0f;
@@ -222,7 +214,6 @@ using DevAmsSlotId = std::pair<int, int>; // H3C_DATA_LAYER (same as DevDefs.h)
        bool IsMatchingHotendAt(int addr_id, NozzleFlowType flow_type, float diameter) const;
 
        // grouping (drives the MultiNozzleSyncDialog options)
-       bool IsMatchingHotendAt(int addr_id, NozzleFlowType flow_type, float diameter) const;
        const std::vector<DevNozzle> CollectNozzles(int ext_loc, NozzleFlowType flow_type, float diameter = -1.0f) const;
        std::vector<MultiNozzleUtils::NozzleGroupInfo> GetNozzleGroups() const;
 
