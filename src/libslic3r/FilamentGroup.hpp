@@ -2,6 +2,7 @@
 #define FILAMENT_GROUP_HPP
 
 #include <chrono>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <numeric>
@@ -84,6 +85,9 @@ namespace Slic3r
             std::vector<std::string> filament_ids;
             // Empty outside multi-diameter mode; otherwise a hard constraint per filament.
             std::vector<std::string> selected_nozzle_diameters;
+            // A partial rack map constrains Auto only for explicitly assigned filaments.
+            std::vector<int> pinned_nozzles;
+            int pinned_nozzle(size_t filament) const { return filament < pinned_nozzles.size() ? pinned_nozzles[filament] : -1; }
             std::vector<std::set<int>> unprintable_filaments;
             std::map<int, std::set<NozzleVolumeType>> unprintable_volumes;
         } model_info;
