@@ -67,6 +67,8 @@ static float nozzle_change_width_for_diameter(float nozzle_diameter)
         if (std::abs(iter->first - nozzle_diameter) < std::abs(best->first - nozzle_diameter))
             best = iter;
     return best->second;
+}
+
 static std::vector<float> parse_wipe_speed_factors(std::string_view curve)
 {
     std::vector<float> factors;
@@ -2489,7 +2491,6 @@ void WipeTower::set_extruder(size_t idx, const PrintConfig& config, size_t confi
     }
 
     float max_vol_speed = float(config.filament_max_volumetric_speed.get_at(config_idx));
-    float max_vol_speed = float(config.filament_max_volumetric_speed.get_at(idx));
     if (m_handle_hotend_as_extruder && !config.filament_prime_tower_speed_factor_curve.values.empty())
         m_filpar[idx].wipe_speed_factors = parse_wipe_speed_factors(config.filament_prime_tower_speed_factor_curve.get_at(idx));
     if (max_vol_speed!= 0.f)
@@ -5521,34 +5522,30 @@ void WipeTower::toolchange_wipe_new(WipeTowerWriter &writer, const box_coordinat
                         std::min(target_speed, 0.875f * target_speed + 50.f)};
     }
     float                    wipe_speed = WipeSpeedMap[0];
-    float target_speed       = is_first_layer() ? std::min(m_first_layer_speed * 60.f, m_max_speed) : m_max_speed;
     const auto &filament = m_filpar[m_current_tool];
     if (m_handle_hotend_as_extruder && !is_first_layer() && m_extrusion_flow > 0.f &&
         m_machine_max_wipe_speed > 0.f && m_wipe_feedrate_factor > 0.f && std::isfinite(m_wipe_feedrate_factor))
         target_speed = std::min(60.f * filament.max_e_speed / m_extrusion_flow * m_wipe_feedrate_factor, m_machine_max_wipe_speed);
-    target_speed             = solid_tool_toolchange ? m_contact_speed : target_speed;
-    std::vector<float> wipe_speeds{0.33f * target_speed, 0.375f * target_speed, 0.458f * target_speed, 0.875f * target_speed,
-                                   std::min(target_speed, 0.875f * target_speed + 50.f)};
     if (!filament.wipe_speed_factors.empty()) {
-        wipe_speeds.clear();
+        WipeSpeedMap.clear();
         for (const float factor : filament.wipe_speed_factors)
-            wipe_speeds.push_back(target_speed * factor);
+            WipeSpeedMap.push_back(target_speed * factor);
     }
-    const auto speed_for_line = [&wipe_speeds](size_t line) { return wipe_speeds[std::min(line, wipe_speeds.size() - 1)]; };
-    float wipe_speed = speed_for_line(0);
+    const auto speed_for_line = [&WipeSpeedMap](size_t line) { return WipeSpeedMap[std::min(line, WipeSpeedMap.size() - 1)]; };
+    wipe_speed = speed_for_line(0);
 
     m_left_to_right = ((m_cur_layer_id + 3) % 4 >= 2);
 
     bool is_from_up = (m_cur_layer_id % 2 == 1);
 
-    auto estimate_time_kernel = [&wipe_speeds, &xr, &xl](int n) {
+    auto estimate_time_kernel = [&WipeSpeedMap, &xr, &xl](int n) {
         const size_t lines = size_t(std::max(1, n));
-        const size_t ramp_lines = std::min(lines, wipe_speeds.size() - 1);
+        const size_t ramp_lines = std::min(lines, WipeSpeedMap.size() - 1);
         const float line_length = xr - xl;
         float time = 0.f;
         for (size_t line = 0; line < ramp_lines; ++line)
-            time += line_length / wipe_speeds[line];
-        return (time + (lines - ramp_lines) * line_length / wipe_speeds.back()) * 60.f;
+            time += line_length / WipeSpeedMap[line];
+        return (time + (lines - ramp_lines) * line_length / WipeSpeedMap.back()) * 60.f;
     };
     auto estimate_wipe_time = [&estimate_time_kernel, & cleaning_box, &x_to_wipe, &xr, &xl, &dy, &solid_tool_toolchange](int begin_line) -> float {
         int                      n            = std::ceil(x_to_wipe / (xr - xl));

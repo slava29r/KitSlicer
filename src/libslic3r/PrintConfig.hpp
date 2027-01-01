@@ -1063,10 +1063,13 @@ private:
     void init_common_params();
     void init_fff_params();
     void init_extruder_option_keys();
+    void init_filament_option_keys();
     void init_sla_params();
 
     std::vector<std::string>    m_extruder_option_keys;
     std::vector<std::string>    m_extruder_retract_keys;
+    std::vector<std::string>    m_filament_option_keys;
+    std::vector<std::string>    m_filament_retract_keys;
 };
 
 // The one and only global definition of SLic3r configuration options.
@@ -2601,7 +2604,6 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionBool,               prime_tower_flat_ironing))
     // Prime tower options from Bambu Studio's multi-nozzle tower (H3C profiles set them).
     ((ConfigOptionFloat,              prime_tower_acceleration))
-    ((ConfigOptionFloat,              prime_tower_feedrate_factor))
     ((ConfigOptionFloat,              prime_tower_ironing_speed))
     ((ConfigOptionFloat,              prime_tower_ramming_line_width))
     ((ConfigOptionBool,               prime_tower_side_scrape))
