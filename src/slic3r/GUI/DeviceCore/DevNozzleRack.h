@@ -150,7 +150,6 @@ private:
     DevNozzleSystem* m_nozzle_system = nullptr;
 
     bool m_is_supported = false; // Indicates if the nozzle rack is supported by the printer
-    int m_rack_type = -1; // Unknown until the printer reports info2.
     RackPos m_position = RACK_POS_UNKNOWN;
     RackStatus m_status = RACK_STATUS_UNKNOWN;
     RackCaliStatus m_cali_status = Rack_CALI_UNKNOWN;

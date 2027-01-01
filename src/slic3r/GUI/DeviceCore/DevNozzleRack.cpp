@@ -29,7 +29,6 @@ void DevNozzleRack::Reset()
     m_status = RACK_STATUS_UNKNOWN;
     m_rack_type = RackType::None;
     m_rack_cali_detail_bits = 0;
-    m_rack_type = -1;
     m_rack_nozzles.clear();
 }
 
@@ -61,13 +60,6 @@ void DevNozzleRack::SendReadingFinished()
 
 bool DevNozzleRack::IsDirectConnectedRack() const
 {
-    // Direct-connected racks report a positive type in "info2". Type AB (0) is the H2C-style rack,
-    // and a report without "info2" (type -1) is not a direct-connected rack.
-    return m_rack_type > 0;
-    // Bambu Studio reads the rack type from the rack's "info2" field. Orca does not parse it yet,
-    // so recognise the one such printer by model.
-    const MachineObject* owner = m_nozzle_system ? m_nozzle_system->GetOwner() : nullptr;
-    return owner && owner->printer_type == "N11";
     if (m_rack_type >= 0)
         return m_rack_type > 0; // Type AB is zero. Direct-connected racks have a positive type.
     // Older reports omit the rack type. The H3C uses a direct-connected rack.
@@ -141,7 +133,7 @@ void DevNozzleRack::ParseRackInfoV1_0(const nlohmann::json& rack_info)
 {
     const auto info2 = rack_info.find("info2");
     if (info2 != rack_info.end() && info2->is_number_integer() && *info2 >= 0)
-        m_rack_type = DevUtil::get_flag_bits(info2->get<std::uint64_t>(), 1, 4);
+        m_rack_type = static_cast<RackType>(DevUtil::get_flag_bits(info2->get<std::uint64_t>(), 1, 4));
 
     DevJsonValParser::ParseVal(rack_info, "stat", m_status, RACK_STATUS_UNKNOWN);
     if (m_status < RACK_STATUS_UNKNOWN || m_status >= RACK_STATUS_END)

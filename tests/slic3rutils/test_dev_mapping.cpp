@@ -658,6 +658,15 @@ TEST_CASE("Only the P3C rack is direct-connected", "[DevNozzleRack]")
     MachineObject p3c(nullptr, nullptr, "test", "p3c", "127.0.0.1");
     p3c.printer_type = "N11";
     CHECK(p3c.GetNozzleSystem()->GetNozzleRack()->IsDirectConnectedRack());
+
+    MachineObject h2c(nullptr, nullptr, "test", "h2c", "127.0.0.1");
+    h2c.printer_type = "O1C2";
+    CHECK_FALSE(h2c.GetNozzleSystem()->GetNozzleRack()->IsDirectConnectedRack());
+
+    MachineObject unknown(nullptr, nullptr, "test", "unknown", "127.0.0.1");
+    CHECK_FALSE(unknown.GetNozzleSystem()->GetNozzleRack()->IsDirectConnectedRack());
+}
+
 TEST_CASE("Rack reports determine direct connection with an H3C fallback", "[DevNozzleRack]")
 {
     // On a direct-connected rack each AMS slot feeds its own hotend, so the send dialog hides the
