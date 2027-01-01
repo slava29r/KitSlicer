@@ -2156,6 +2156,7 @@ void MappingContainer::doRender(wxDC& dc)
     } else {
         dc.DrawBitmap(ams_mapping_item_container, 0, 0);
     }
+    }
 
     dc.SetFont(::Label::Head_11);
     auto extent = dc.GetTextExtent(m_ams_type);
