@@ -647,6 +647,8 @@ TEST_CASE("The slots of a rack AMS have tray ids of their own", "[DevFilaSystem]
         REQUIRE(tray != tray_map.end());
         CHECK(tray->second == DevAmsSlotId{33, slot});
     }
+}
+
 TEST_CASE("Only the P3C rack is direct-connected", "[DevNozzleRack]")
 {
     // On a direct-connected rack each AMS slot feeds its own hotend, so the send dialog hides the
