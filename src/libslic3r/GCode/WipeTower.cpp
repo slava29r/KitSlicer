@@ -116,15 +116,6 @@ bool wipe_tower_layer_is_sparse(const std::vector<WipeTower::ToolChangeResult> &
     return layer_tool_changes.size() == 1 && layer_tool_changes.front().initial_tool == layer_tool_changes.front().new_tool;
 }
 
-double prime_tower_side_scrape_margin(const PrintConfig &config)
-{
-    if (! config.prime_tower_side_scrape.value)
-        return 0.;
-    // The diagonal starts one scrape length outside the line that already sits the wall gap outside the
-    // wall, so that sum is the outermost point the nozzle reaches.
-    return std::max(0., config.prime_tower_side_scrape_wall_gap.value + config.prime_tower_side_scrape_length.value);
-}
-
 std::vector<float> compute_compacted_wipe_tower_z(const std::vector<std::vector<WipeTower::ToolChangeResult>> &tool_changes,
                                                   float base_z)
 {

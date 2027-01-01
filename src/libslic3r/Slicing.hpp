@@ -45,17 +45,16 @@ struct SlicingParameters
          int                              layer_grid_multiplier = 1,
          const std::vector<unsigned int> *print_filaments = nullptr,
          const ModelObject               *model_object = nullptr,
-         double                           shared_range_grid = 0.);
+         double                           shared_range_grid = 0.,
+         double                           single_diameter_layering_nozzle = 0.);
 
     bool use_extruder_layer_heights = false;
-         // Multi-diameter mode: the filament the raft is printed with (0: none chosen), and the nozzle
-         // diameter the process preset was authored for.
-         int                              raft_filament_id = 0,
-         double                           preset_nozzle_diameter = 0.,
-         // Multi-diameter mode with one nozzle diameter on the plate: grid steps stacked into one sliced layer
-         // and that nozzle, see Print::single_diameter_layering_nozzle().
-         int                              layer_grid_multiplier = 1,
-         double                           single_diameter_layering_nozzle = 0.);
+    // Multi-diameter mode: the filament the raft is printed with (0: none chosen), and the nozzle
+    // diameter the process preset was authored for.
+    int                              raft_filament_id = 0;
+    double                           preset_nozzle_diameter = 0.;
+    // Multi-diameter mode with one nozzle diameter on the plate, see Print::single_diameter_layering_nozzle().
+    double                           single_diameter_layering_nozzle = 0.;
 
     // Has any raft layers?
     bool        has_raft() const { return raft_layers() > 0; }
@@ -95,15 +94,8 @@ struct SlicingParameters
                  coordf_t(layer_grid_subdivision > 0 ? layer_grid_subdivision : 1); }
     coordf_t    to_layer_height_limit(coordf_t height) const
         { return height / coordf_t(layer_grid_subdivision > 0 ? layer_grid_subdivision : 1); }
-    int         layer_grid_subdivision { 1 };
-    // Grid steps stacked into one sliced layer, see create_from_config().
-    int         layer_grid_multiplier { 1 };
     // True when a multi-diameter plate uses one nozzle diameter and is sliced straight at that nozzle's layer height.
     bool        single_diameter_layering { false };
-    // An authored layer height on the grid the object is sliced on.
-    coordf_t    to_base_layer_height(coordf_t height) const
-        { return height * coordf_t(layer_grid_multiplier > 0 ? layer_grid_multiplier : 1) /
-                 coordf_t(layer_grid_subdivision > 0 ? layer_grid_subdivision : 1); }
     // Minimum / maximum layer height, to be used for the automatic adaptive layer height algorithm,
     // or by an interactive layer height editor.
     coordf_t    min_layer_height { 0 };

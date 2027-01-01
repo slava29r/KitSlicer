@@ -1,5 +1,6 @@
 #include "../ClipperUtils.hpp"
 #include "../ExPolygon.hpp"
+#include "Arachne/WallToolPaths.hpp"
 #include "libslic3r/Polygon.hpp"
 #include "libslic3r/Point.hpp"
 #include "libslic3r/Polyline.hpp"
@@ -375,9 +376,8 @@ void FillSpiralInset::_fill_surface_single(const FillParams& params,
     }
 
     // no rotation is supported for this infill pattern
+    Point   bbox_size   = expolygon.contour.bounding_box().size();
     coord_t min_spacing = scaled<coord_t>(this->spacing);
-    const double density = bridge ? params.density : 1.;
-    std::vector<Arachne::VariableWidthLines> walls_by_inset = concentric_walls(expolygon, min_spacing, params.flow.nozzle_diameter(), params.layer_height, density);
 
     coord_t  loops_count = std::max(bbox_size.x(), bbox_size.y()) / min_spacing + 1;
     Polygons polygons    = offset(expolygon, float(min_spacing) / 2.f);
@@ -448,7 +448,7 @@ void FillSpiralInset::_fill_surface_single(const FillParams& params,
             descend(int(i));
 
     ThickPolylines spirals =
-        generate_spiral_insets<Arachne::ExtrusionLine, ThickPolyline>(params, ordered, outlines, coord_t(min_spacing / density), expolygon);
+        generate_spiral_insets<Arachne::ExtrusionLine, ThickPolyline>(params, ordered, outlines, min_spacing, expolygon);
     if (spirals.empty()) {
         append(thick_polylines_out, std::move(open_walls));
         return;

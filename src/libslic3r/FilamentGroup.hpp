@@ -86,9 +86,6 @@ namespace Slic3r
             std::vector<std::string> selected_nozzle_diameters;
             std::vector<std::set<int>> unprintable_filaments;
             std::map<int, std::set<NozzleVolumeType>> unprintable_volumes;
-            // Multi nozzle diameter mode: per-filament chosen nozzle diameter ("" = any), from
-            // filament_diameter_map. A filament may only land on a nozzle of that diameter.
-            std::vector<std::string> selected_nozzle_diameters;
         } model_info;
 
         struct GroupInfo {

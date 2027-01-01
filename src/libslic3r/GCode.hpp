@@ -288,8 +288,6 @@ private:
     std::vector<int>                                             m_independent_z_layer;
     // Printable area outline in plate-local coordinates, for clamping tower positions.
     Polygons                                                     m_printable_area_local;
-    // Print z of the compacted tower's first printed layer, the floor of a side scrape on a compacted tower.
-    double                                                       compacted_tower_base_z() const;
     float                                                        m_compacted_tower_base_z = 0.f;
 };
 
@@ -579,9 +577,7 @@ protected:
         const LayerTools &layer_tools,
         const Layer& layer,
         unsigned int extruder_id,
-        std::vector<coordf_t> &skirt_done,
-        // Multi nozzle diameter: print_z and 0-based filament of the last skirt layer of this skirt.
-        std::pair<coordf_t, unsigned int> &multi_diameter_choice);
+        std::vector<coordf_t> &skirt_done);
     std::string generate_object_skirt_group(const Print &print,
         const PrintObject &object,
         size_t instance_id,
@@ -1236,9 +1232,7 @@ protected:
     void _print_first_layer_bed_temperature(GCodeOutputStream &file, Print &print, const std::string &gcode, unsigned int first_printing_extruder_id, bool wait);
     void _print_first_layer_extruder_temperatures(GCodeOutputStream &file, Print &print, const std::string &gcode, unsigned int first_printing_extruder_id, bool wait);
     // On the first printing layer. This flag triggers first layer speeds.
-    //BBS
     bool    on_first_layer() const { return m_layer != nullptr && m_layer->is_first_printed_layer(); }
-    bool    on_first_layer() const { return m_layer != nullptr && m_layer->id() == 0 && abs(m_layer->bottom_z()) < EPSILON; }
     // Whether the first layer temperatures still apply. Multi-diameter mode extrudes a nozzle's bed-contact
     // band on the top grid layer of that band, so the first layer phase lasts up to the highest such layer.
     bool    in_first_layer_phase() const {

@@ -119,16 +119,6 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
         this->perimeters.clear();
         this->thin_fills.clear();
     }
-    ExtrusionEntityCollection discarded_perimeters;
-    ExtrusionEntityCollection discarded_thin_fills;
-    // Multi nozzle diameter: a merged band is printed at the height of the whole band, so its walls and
-    // their flow use that height. 0 means the physical layer height.
-    const double wall_layer_height  = perimeter_layer_height > 0. ? perimeter_layer_height : this->layer()->height;
-    const bool   first_object_layer = this->layer()->id() == 0 || starts_at_object_base;
-    if (clear_outputs && ! fill_only) {
-        this->perimeters.clear();
-        this->thin_fills.clear();
-    }
 
     // Multi-diameter: a fill_only pass keeps the fill boundary and surface roles of a swallowed layer without emitting walls.
     ExtrusionEntityCollection discarded_perimeters;
@@ -168,7 +158,6 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
         &compatible_regions,
         wall_layer_height,
         this->layer()->slice_z,
-        this->region().flow(*this->layer()->object(), frPerimeter, wall_layer_height, first_object_layer),
         wall_flow(frPerimeter),
         &region_config,
         &this->layer()->object()->config(),
@@ -200,10 +189,7 @@ void LayerRegion::make_perimeters(const SurfaceCollection &slices, const LayerRe
     if (multi_nozzle_diameter_mode_enabled(this->layer()->object()->print()->full_print_config()) && region_config.wall_loops.value > 0)
         g.wall_loops_override = multi_nozzle_wall_loops(
             nozzle_diameter_for_filament(print_config, region_config.outer_wall_filament_id.value, false), region_config.wall_loops.value);
-    auto wall_flow = [&](FlowRole role) {
-        return this->region().flow(*this->layer()->object(), role, wall_layer_height, first_object_layer);
-    };
-    g.ext_perimeter_flow    = wall_flow(frExternalPerimeter);
+    g.ext_perimeter_flow    = this->region().flow(*this->layer()->object(), frExternalPerimeter, wall_layer_height, first_object_layer);
     // A merged overhang wall is the only extrusion filling its Z span, so it needs the merged height too.
     // A merged band anchored at the object base stands on the bed (or the raft), like layer 0: the generator's
     // first-layer rules key on layer_id.

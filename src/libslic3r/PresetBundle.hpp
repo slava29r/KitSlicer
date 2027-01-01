@@ -687,7 +687,6 @@ public:
     // Supported by printers with a hotend rack (handle_hotend_as_extruder, several rack slots).
     bool                        supports_multi_nozzle_diameter_mode() const;
     bool                        multi_nozzle_diameter_mode() const;
-    void                        set_multi_nozzle_diameter_mode(bool enabled);
     // Nozzle size a filament is printed with in the mode; 0 when it follows the printer's nozzle.
     double                      filament_nozzle_diameter(size_t filament_idx) const;
     void                        set_filament_nozzle_diameter(size_t filament_idx, double diameter);

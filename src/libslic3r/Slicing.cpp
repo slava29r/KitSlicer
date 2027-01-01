@@ -98,26 +98,21 @@ SlicingParameters SlicingParameters::create_from_config(
     int                              layer_grid_multiplier,
     const std::vector<unsigned int> *print_filaments,
     const ModelObject               *model_object,
-    double                           shared_range_grid)
-{
-    SlicingParameters params;
-    params.layer_grid_subdivision = std::max(1, layer_grid_subdivision);
-    params.layer_grid_multiplier  = std::max(1, layer_grid_multiplier);
-    // Multi nozzle diameter: the preset's heights state what its own nozzle lays down, not the grid
-    // resolution. Dividing them out keeps the stack fine enough for the finest nozzle, which later merges
-    // layer_grid_subdivision steps back into one extrusion. Identity when the subdivision is 1.
-    coordf_t initial_layer_print_height                      = params.to_base_layer_height((print_config.initial_layer_print_height.value <= 0) ? 
-        object_config.layer_height.value : print_config.initial_layer_print_height.value);
-    int                              raft_filament_id,
-    double                           preset_nozzle_diameter,
-    int                              layer_grid_multiplier,
+    double                           shared_range_grid,
     double                           single_diameter_layering_nozzle)
 {
+    SlicingParameters params;
     // Multi-diameter mode, as Bambu Studio: a plate printing with one nozzle diameter only is sliced straight at
     // the height the merged band of that nozzle would have.
     const bool single_diameter_layering = print_config.multi_nozzle_diameter_mode.value && single_diameter_layering_nozzle > EPSILON;
-    coordf_t initial_layer_print_height                      = (print_config.initial_layer_print_height.value <= 0) ? 
-        object_config.layer_height.value : print_config.initial_layer_print_height.value;
+    params.layer_grid_subdivision   = std::max(1, layer_grid_subdivision);
+    params.layer_grid_multiplier    = single_diameter_layering ? std::max(1, layer_grid_multiplier) : 1;
+    params.single_diameter_layering = single_diameter_layering;
+    // Multi nozzle diameter: the preset's heights state what its own nozzle lays down, not the grid
+    // resolution. Dividing them out keeps the stack fine enough for the finest nozzle, which later merges
+    // layer_grid_subdivision steps back into one extrusion. Identity when the subdivision is 1.
+    coordf_t initial_layer_print_height                      = params.to_base_layer_height((print_config.initial_layer_print_height.value <= 0) ?
+        object_config.layer_height.value : print_config.initial_layer_print_height.value);
 
     // If object_config.support_filament == 0 resp. object_config.support_interface_filament == 0,
     // print_config.nozzle_diameter.get_at(size_t(-1)) returns the 0th nozzle diameter,
@@ -131,8 +126,6 @@ SlicingParameters SlicingParameters::create_from_config(
     const int support_interface_idx_nozzle = support_nozzle_index(object_config.support_interface_filament.value);
     coordf_t support_material_extruder_dmr           = print_config.nozzle_diameter.get_at(support_idx_nozzle - 1);
     coordf_t support_material_interface_extruder_dmr = print_config.nozzle_diameter.get_at(support_interface_idx_nozzle - 1);
-    coordf_t support_material_extruder_dmr           = print_config.nozzle_diameter.get_at(object_config.support_filament.value - 1);
-    coordf_t support_material_interface_extruder_dmr = print_config.nozzle_diameter.get_at(object_config.support_interface_filament.value - 1);
     if (single_diameter_layering)
         support_material_extruder_dmr = support_material_interface_extruder_dmr = single_diameter_layering_nozzle;
 
@@ -198,15 +191,6 @@ SlicingParameters SlicingParameters::create_from_config(
         if (params.use_extruder_layer_heights && step > 0)
             params.layer_height = double(step) / 1000.;
     }
-    const int subdivision = print_config.multi_nozzle_diameter_mode.value ?
-        std::max(1, int(print_config.nozzle_diameter.get_at(0) / 0.2 + 0.5)) : 1;
-    params.layer_grid_subdivision   = subdivision;
-    params.layer_grid_multiplier    = single_diameter_layering ? std::max(1, layer_grid_multiplier) : 1;
-    params.single_diameter_layering = single_diameter_layering;
-    // The initial layer is scaled exactly like the regular layers: a 0.4 preset (0.2 / 0.2) gives 0.3 / 0.3 on a
-    // 0.6 nozzle, and a nozzle matching the preset keeps the configured first layer.
-    initial_layer_print_height        = params.to_base_layer_height(initial_layer_print_height);
-    params.layer_height               = params.to_base_layer_height(object_config.layer_height.value);
     params.first_print_layer_height   = initial_layer_print_height;
     params.first_object_layer_height  = initial_layer_print_height;
     params.object_print_z_min         = 0.0;

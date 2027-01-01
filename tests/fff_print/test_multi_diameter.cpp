@@ -102,7 +102,7 @@ DynamicPrintConfig p3c_config(const std::vector<std::string> &diameters, bool mu
 // One object of two cubes side by side, the first printed by filament 1 and the second by filament 2.
 void two_parts(Print &print, Model &model, const DynamicPrintConfig &config, double size = 6.)
 {
-    print.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({Test::cube(size)}, print, model, config);
     ModelVolume *part = model.objects.front()->add_volume(Test::cube(size));
     part->set_offset(model.objects.front()->volumes.front()->get_offset() + Vec3d(size + 4., 0., 0.));
@@ -165,7 +165,7 @@ DynamicPrintConfig reference_config(std::initializer_list<ConfigBase::SetDeseria
 // Two cubes as two objects, the first printed by filament 1 and the second by filament 2.
 void two_objects(Print &print, Model &model, const DynamicPrintConfig &config, double size = 20.)
 {
-    print.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({Test::cube(size), Test::cube(size)}, print, model, config);
     model.objects.back()->config.set("extruder", 2);
     print.apply(model, config);
@@ -308,8 +308,8 @@ TEST_CASE("A single 0.6 multi diameter filament prints close to the 0.6 preset w
     const DynamicPrintConfig single = p3c_config({"0.6"}, false);
     Print print, reference;
     Model model, reference_model;
-    print.is_BBL_printer() = true;
-    reference.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
+    reference.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({Test::cube(6.)}, print, model, multi);
     Test::init_print({Test::cube(6.)}, reference, reference_model, single);
     REQUIRE(print.validate().string.empty());
@@ -340,15 +340,17 @@ TEST_CASE("A single 0.6 multi diameter filament prints close to the 0.6 preset w
 
 TEST_CASE("Multi diameter validation rejects unavailable and malformed selections", "[MultiDiameter]")
 {
-    // 0.8 is not on the rack, and "0.6junk" is no diameter at all.
-    const std::string diameter = GENERATE(std::string("0.8"), std::string("0.6junk"));
-    const DynamicPrintConfig config = p3c_config({"0.4", diameter});
+    // Normalization clears the absent 0.8 size. The rack offers 0.2, but only at standard flow.
+    const std::string diameter = GENERATE(std::string("0.8"), std::string("0.6junk"), std::string("0.2"));
+    DynamicPrintConfig config = p3c_config({"0.4", diameter});
+    if (diameter == "0.2")
+        config.option<ConfigOptionInts>("filament_volume_map")->values.at(1) = nvtHighFlow;
     Print print;
     Model model;
     two_parts(print, model, config);
     const StringObjectException error = print.validate();
     CAPTURE(error.string);
-    CHECK_THAT(error.string, Catch::Matchers::ContainsSubstring(diameter == "0.8" ? "not installed" : "Select an installed nozzle"));
+    CHECK_THAT(error.string, Catch::Matchers::ContainsSubstring(diameter == "0.2" ? "not installed" : "Select an installed nozzle"));
     // Guard callers that bypass validation.
     CHECK_THROWS_AS(print.process(), SlicingError);
     CHECK_THROWS_AS(print.export_gcode("unused.gcode", nullptr), SlicingError);
@@ -395,7 +397,7 @@ TEST_CASE("Multi diameter features that are not ported fail with their own valid
     two_parts(print, model, config);
     // Only printers of other vendors build the type 2 tower.
     if (feature == "this prime tower type")
-        print.is_BBL_printer() = false;
+        print.set_machine(Machine::from_bambu_flag(false));
     // A profile is laid on the grid like the layer height: 0.05 mm layers make 0.025 mm grid steps.
     if (feature == "variable layer height grid") {
         const double top = model.objects.front()->max_z();
@@ -437,7 +439,7 @@ TEST_CASE("The 0.2 nozzle prints the pinned base grid with its own line widths",
     const DynamicPrintConfig config = p3c_config({"0.2"});
     Print print;
     Model model;
-    print.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({Test::cube(6.)}, print, model, config);
     const StringObjectException error = print.validate();
     CAPTURE(error.string);
@@ -463,7 +465,7 @@ TEST_CASE("Multi diameter infill generators use the nozzle mapped to the filamen
     config.set_deserialize_strict("top_surface_pattern", "concentric");
     Print print;
     Model model;
-    print.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({Test::cube(9.6)}, print, model, config);
     const StringObjectException error = print.validate();
     CAPTURE(pattern, error.string);
@@ -1051,7 +1053,7 @@ TEST_CASE("A multi diameter brim takes the filament Bambu Studio lays into it", 
     Model::printSpeedMap.maxSpeed = 250.;
     Print print;
     Model model;
-    print.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({Test::cube(20.)}, print, model, config);
     model.objects.front()->config.set("extruder", filament);
     // A thin tall column gets an automatic brim, a cube does not.
@@ -1119,7 +1121,7 @@ TEST_CASE("A multi diameter skirt takes the filament Bambu Studio lays into it",
     const DynamicPrintConfig config = reference_config({{"skirt_loops", "2"}, {"enable_prime_tower", "0"}});
     Print print;
     Model model;
-    print.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({Test::cube(20.)}, print, model, config);
     model.objects.front()->config.set("extruder", filament);
     print.apply(model, config);
@@ -1249,7 +1251,7 @@ TEST_CASE("A multi diameter plate on one nozzle diameter prints with spiral vase
         {"sparse_infill_density", "0%"}}, {test.diameter, test.diameter}, true, true, rack);
     Print print;
     Model model;
-    print.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({Test::cube(20.)}, print, model, config);
     print.set_status_silent();
     const StringObjectException error = print.validate();
@@ -1491,7 +1493,7 @@ TEST_CASE("Rack printers extrude bridges and overhang walls as Bambu Studio", "[
     CHECK_THAT(config.option<ConfigOptionFloatOrPercent>("bridge_line_width")->value, Catch::Matchers::WithinAbs(0., 1e-9));
     Print print;
     Model model;
-    print.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({t_shape()}, print, model, config);
     ModelInstance *instance = model.objects.front()->instances.front();
     instance->set_offset(instance->get_offset() + Vec3d(100., 100., 0.));
@@ -1535,7 +1537,7 @@ TEST_CASE("Rack printers ramp the wall speed next to an overhang wall as Bambu S
     config.set_deserialize_strict({{"handle_hotend_as_extruder", rack ? "1" : "0"}});
     Print print;
     Model model;
-    print.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({t_shape()}, print, model, config);
     print.set_status_silent();
     REQUIRE(print.validate().string.empty());
@@ -1688,7 +1690,7 @@ TEST_CASE("The multi diameter side scrape follows a prime tower without sparse l
         {"wipe_tower_no_sparse_layers", compacted ? "1" : "0"}, {"wipe_tower_x", "150"}, {"wipe_tower_y", "200"}});
     Print print;
     Model model;
-    print.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({Test::cube(12.), Test::cube(6.)}, print, model, config);
     ModelObject *stacked = model.objects.back();
     ModelVolume *top     = stacked->add_volume(Test::cube(6.));
@@ -1846,7 +1848,7 @@ DynamicPrintConfig rack_ams_config(const std::vector<int> &nozzle_map, bool ams_
 
 void three_objects(Print &print, Model &model, const DynamicPrintConfig &config)
 {
-    print.is_BBL_printer() = true;
+    print.set_machine(Machine::from_bambu_flag(true));
     Test::init_print({Test::cube(20.), Test::cube(20.), Test::cube(20.)}, print, model, config);
     model.objects[1]->config.set("extruder", 2);
     model.objects[2]->config.set("extruder", 3);

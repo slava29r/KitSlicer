@@ -1223,7 +1223,7 @@ PresetsConfigSubstitutions PresetBundle::load_presets(AppConfig &config, Forward
 std::vector<PresetBundle::FilamentNozzleOption> PresetBundle::filament_nozzle_options(size_t filament_index) const
 {
     std::vector<FilamentNozzleOption> result;
-    if (!supports_multi_nozzle_diameter_mode(printers.get_edited_preset().config) ||
+    if (!Slic3r::supports_multi_nozzle_diameter_mode(printers.get_edited_preset().config) ||
         filament_index >= filament_presets.size() || is_mixed_filament(filament_index))
         return result;
     const Preset *current = filaments.find_preset(filament_presets[filament_index], false);
@@ -1314,14 +1314,14 @@ void PresetBundle::seed_filament_nozzles_for_multi_diameter(const std::string &f
 
 void PresetBundle::stamp_process_nozzle_diameter_mode()
 {
-    if (supports_multi_nozzle_diameter_mode(printers.get_edited_preset().config))
+    if (Slic3r::supports_multi_nozzle_diameter_mode(printers.get_edited_preset().config))
         prints.get_edited_preset().config.option<ConfigOptionString>("process_nozzle_diameter_mode", true)->value =
             multi_nozzle_diameter_mode_enabled(project_config) ? "multi" : "single";
 }
 
 void PresetBundle::stamp_printer_nozzle_diameter_mode()
 {
-    if (supports_multi_nozzle_diameter_mode(printers.get_edited_preset().config))
+    if (Slic3r::supports_multi_nozzle_diameter_mode(printers.get_edited_preset().config))
         printers.get_edited_preset().config.option<ConfigOptionString>("printer_nozzle_diameter_mode", true)->value =
             multi_nozzle_diameter_mode_enabled(project_config) ? "multi" : "single";
 }
@@ -1331,7 +1331,7 @@ bool PresetBundle::set_multi_nozzle_diameter_mode(bool enabled)
     if (enabled) {
         const bool already_enabled = multi_nozzle_diameter_mode_enabled(project_config);
         const auto &config = printers.get_edited_preset().config;
-        if (!supports_multi_nozzle_diameter_mode(config)) return false;
+        if (!Slic3r::supports_multi_nozzle_diameter_mode(config)) return false;
         const std::string fallback = config.opt_string("printer_variant");
         Preset *canonical = nullptr;
         for (Preset &printer : printers)
@@ -9319,12 +9319,6 @@ bool PresetBundle::multi_nozzle_diameter_mode() const
     return this->supports_multi_nozzle_diameter_mode() && multi_nozzle_diameter_mode_enabled(this->project_config);
 }
 
-void PresetBundle::set_multi_nozzle_diameter_mode(bool enabled)
-{
-    this->project_config.set_key_value("multi_nozzle_diameter_mode", new ConfigOptionBool(enabled));
-    this->update_multi_nozzle_rack();
-    this->apply_filament_nozzle_size_presets();
-}
 
 double PresetBundle::filament_nozzle_diameter(size_t filament_idx) const
 {
@@ -9710,7 +9704,7 @@ void PresetBundle::normalize_compatible_presets()
 void PresetBundle::update_compatible(PresetSelectCompatibleType select_other_print_if_incompatible, PresetSelectCompatibleType select_other_filament_if_incompatible)
 {
     nozzle_inventory.select_printer(printers);
-    if (!supports_multi_nozzle_diameter_mode(printers.get_edited_preset().config))
+    if (!Slic3r::supports_multi_nozzle_diameter_mode(printers.get_edited_preset().config))
         project_config.option<ConfigOptionBool>("multi_nozzle_diameter_mode", true)->value = false;
     else if (multi_nozzle_diameter_mode_enabled(project_config) &&
              printers.get_edited_preset().config.opt_string("printer_variant") != canonical_multi_nozzle_printer_variant())

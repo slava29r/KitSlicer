@@ -421,10 +421,7 @@ void FillConcentric::_fill_surface_single(const FillParams& params,
     if (min_spacing <= 0)
         return;
 
-    // Orca: the loops of a bridge are fitted at any density, as gaps between them would be holes in it.
-    const bool bridge = is_bridge(params.extrusion_role);
-    if (bridge || (params.density > 0.9999f && !params.dont_adjust)) {
-        std::vector<Arachne::VariableWidthLines>   loops = concentric_walls(expolygon, min_spacing, params.flow.nozzle_diameter(), params.layer_height, bridge ? params.density : 1.);
+    Point   bbox_size = expolygon.contour.bounding_box().size();
     if (params.density > 0.9999f && !params.dont_adjust) {
         coord_t                loops_count = std::max(bbox_size.x(), bbox_size.y()) / min_spacing + 1;
         Polygons               polygons = offset(expolygon, float(min_spacing) / 2.f);

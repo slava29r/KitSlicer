@@ -1041,7 +1041,6 @@ void ToolOrdering::collect_extruders(const PrintObject &object, const std::vecto
                         firstLayerExtruders.emplace_back(wall_filament);
                         // Only a band starting on the bed is as tall as its print_z, e.g. not the first layer above a raft.
                         if (starts_at_object_base && std::abs(object.layers().front()->bottom_z()) <= EPSILON &&
-                        if (std::abs(object.layers().front()->bottom_z()) <= EPSILON &&
                             (brim_filament == 0 || layer->print_z < brim_print_z - EPSILON ||
                              (layer->print_z < brim_print_z + EPSILON && wall_filament < brim_filament))) {
                             brim_filament = wall_filament;
@@ -1498,7 +1497,6 @@ void ToolOrdering::fill_wipe_tower_partitions(const PrintConfig &config, coordf_
     // of mm long, so it joins the tower layer below. The floor matches the towers' own WT_EPSILON
     // merge, which would otherwise size the joined tool changes with the sliver's height. The EPSILON
     // margin keeps layers sliced at exactly the minimum height, whose sums round below it, apart.
-    const double min_tower_layer_height = std::max(calc_min_layer_height(config), 1e-3);
     // A compacted tower folds a skipped layer into the next one (fold_skipped_wipe_tower_layers()), so a sliver above it need not join it.
     const bool   tower_compacted         = wipe_tower_sparse_layers_skipped(config);
     coordf_t     printed_tower_z_last    = -1.; // the last tower layer after the first that changes tools
@@ -3843,7 +3841,6 @@ void ToolOrdering::reorder_extruders_for_minimum_flush_volume(bool reorder_first
         // by-object: grouping was decided in Print.cpp; just wrap the (0-based) config map.
         std::transform(filament_maps.begin(), filament_maps.end(), filament_maps.begin(), [](int value) {return value - 1; });
         grouping_result = build_group_result_from_map(*print_config, *m_print->topology(), filament_maps, used_filaments);
-        grouping_result = build_group_result_from_map(*print_config, filament_maps, used_filaments, &m_print->full_print_config());
     }
 
     // The grouping result comes from the nozzle-centric engine. For single-nozzle-per-extruder printers

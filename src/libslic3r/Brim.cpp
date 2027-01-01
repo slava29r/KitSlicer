@@ -645,11 +645,6 @@ static ExPolygons outer_inner_brim_area(const Print& print,
             const PrintObject* object = print.get_object(objectWithExtruder.first);
             const BrimType     brim_type = object->config().brim_type.value;
             float              brim_offset = scale_(object->config().brim_object_gap.value);
-            // Multi nozzle diameter: the brim width is rounded to whole loops of the flow the object's brim is laid with.
-            const Flow         object_brim_flow = print.brim_flow(*object);
-            double             flowWidth = object_brim_flow.scaled_spacing() * SCALING_FACTOR;
-            float              brim_width = scale_(floor(object->config().brim_width.value / flowWidth / 2) * flowWidth * 2);
-            const float        scaled_flow_width = object_brim_flow.scaled_spacing();
             // Multi-diameter mode: the brim width is rounded to whole loops of the flow the object's brim is laid with.
             const Flow         object_flow = print.multi_diameter_brim_flow(*object, objectWithExtruder.second);
             double             flowWidth = object_flow.scaled_spacing() * SCALING_FACTOR;
@@ -1008,7 +1003,6 @@ static Polylines connect_brim_lines(Polylines &&polylines, const Polygons &brim_
     return std::move(polylines);
 }
 //BBS: generate out brim by offseting ExPolygons 'islands_area_ex'
-Polygons tryExPolygonOffset(const ExPolygons& islandAreaEx, const Print& print, const Flow& flow)
 Polygons tryExPolygonOffset(const ExPolygons& islandAreaEx, const Print& print, const Flow *brim_flow = nullptr)
 {
     const auto scaled_resolution = scaled<double>(print.config().resolution.value);
@@ -1032,8 +1026,6 @@ Polygons tryExPolygonOffset(const ExPolygons& islandAreaEx, const Print& print, 
     }
     return loops;
 }
-static ExtrusionEntityCollection makeBrimInfillImpl(const ExPolygons& singleBrimArea, const Print& print, const Polygons& islands_area, bool apply_plate_offset, const Flow& flow) {
-    Polygons        loops = tryExPolygonOffset(singleBrimArea, print, flow);
 static ExtrusionEntityCollection makeBrimInfillImpl(const ExPolygons& singleBrimArea, const Print& print, const Polygons& islands_area, bool apply_plate_offset, const Flow *brim_flow) {
     Polygons        loops = tryExPolygonOffset(singleBrimArea, print, brim_flow);
     Flow  flow = brim_flow ? *brim_flow : print.brim_flow();
@@ -1073,25 +1065,20 @@ static ExtrusionEntityCollection makeBrimInfillImpl(const ExPolygons& singleBrim
     }
 
     // The flow height is skirt_first_layer_height() unless a multi nozzle diameter brim lies under a taller band.
-    extrusion_entities_append_loops_and_paths(brim.entities, std::move(all_loops), erBrim, float(flow.mm3_per_mm()), float(flow.width()), float(flow.height()));
+    // The brim of a multi-diameter object is as tall as the band it is printed with.
     extrusion_entities_append_loops_and_paths(brim.entities, std::move(all_loops), erBrim, float(flow.mm3_per_mm()), float(flow.width()),
-        // The brim of a multi-diameter object is as tall as the band it is printed with.
         brim_flow ? flow.height() : float(print.skirt_first_layer_height()));
     return brim;
 }
 
 //BBS: a function creates the ExtrusionEntityCollection from the brim area defined by ExPolygons
-ExtrusionEntityCollection makeBrimInfill(const ExPolygons& singleBrimArea, const Print& print, const Polygons& islands_area, const Flow& flow)
-{
-    return makeBrimInfillImpl(singleBrimArea, print, islands_area, true, flow);
 ExtrusionEntityCollection makeBrimInfill(const ExPolygons& singleBrimArea, const Print& print, const Polygons& islands_area, const Flow *brim_flow)
 {
     return makeBrimInfillImpl(singleBrimArea, print, islands_area, true, brim_flow);
 }
 
-ExtrusionEntityCollection makeBrimInfillFromPlateCoordinates(const ExPolygons& singleBrimArea, const Print& print, const Polygons& islands_area, const Flow *brim_flow)
+ExtrusionEntityCollection makeBrimInfillFromPlateCoordinates(const ExPolygons& singleBrimArea, const Print& print, const Polygons& islands_area, const Flow *brim_flow = nullptr)
 {
-    return makeBrimInfillImpl(singleBrimArea, print, islands_area, false, print.brim_flow());
     return makeBrimInfillImpl(singleBrimArea, print, islands_area, false, brim_flow);
 }
 
@@ -1177,9 +1164,6 @@ void make_brim(const Print& print, PrintTryCancel try_cancel, Polygons& islands_
     // Print::_make_skirt() will join the touching ones.
     for (auto iter = brimAreaMap.begin(); iter != brimAreaMap.end(); ++iter) {
         if (!iter->second.empty()) {
-            const PrintObject        *object = print.get_object(iter->first.object_id);
-            ExtrusionEntityCollection brim = makeBrimInfill(iter->second, print, islands_area,
-                object != nullptr ? print.brim_flow(*object) : print.brim_flow());
             ExtrusionEntityCollection brim;
             if (print.uses_multiple_nozzle_diameters()) {
                 const PrintObject *object = print.get_object(iter->first.object_id);

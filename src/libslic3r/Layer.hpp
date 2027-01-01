@@ -113,10 +113,6 @@ public:
     // BBS: Unspecified fill polygons, used for interecting when we don't want the infill/perimeter overlap
     ExPolygons                  fill_no_overlap_expolygons;
 
-    // Multi nozzle diameter adaptive layer height (runtime only, recomputed every make_perimeters, never
-    // serialized). Bands are a global grid per nozzle diameter, so a region holds at most one patch on a layer.
-    std::vector<AdaptiveMergePatch> adaptive_merge_patches;
-
     // collection of expolygons representing the bridged areas (thus not
     // needing support material)
 //    Polygons                    bridged;
@@ -160,22 +156,6 @@ public:
     void    make_perimeters(const SurfaceCollection &slices, const LayerRegionPtrs &compatible_regions, SurfaceCollection* fill_surfaces, ExPolygons* fill_no_overlap,
                             double perimeter_layer_height = 0., bool clear_outputs = true, const ExPolygons *lower_slices_override = nullptr,
                             const ExPolygons *upper_slices_override = nullptr, bool fill_only = false, bool starts_at_object_base = false);
-    //BBS
-    void    make_perimeters(const SurfaceCollection &slices, const LayerRegionPtrs &compatible_regions, SurfaceCollection* fill_surfaces, ExPolygons* fill_no_overlap,
-                            // Multi-diameter: override the layer height used for wall flow/height (0 = use layer height).
-                            double                 perimeter_layer_height = 0.,
-                            // Multi-diameter: when false, keep previously generated perimeters/thin_fills (second pass).
-                            bool                   clear_outputs = true,
-                            // Multi-diameter: a merged wall is supported from below its group bottom,
-                            // not from the physical layer immediately below its group top.
-                            const ExPolygons      *lower_slices_override = nullptr,
-                            // Multi-diameter: compare a group top against the next printed slab,
-                            // not against a physical layer swallowed by that slab.
-                            const ExPolygons      *upper_slices_override = nullptr,
-                            // Preserve the patch's fill boundary and surface roles without emitting walls.
-                            bool                   fill_only = false,
-                            // The merged span starts at object layer 0 even when it is emitted on a later layer.
-                            bool                   starts_at_object_base = false);
     void    process_external_surfaces(const Layer *lower_layer, const Polygons *lower_layer_covered);
     double  infill_area_threshold() const;
     // Trim surfaces by trimming polygons. Used by the elephant foot compensation at the 1st layer.
@@ -358,15 +338,6 @@ public:
     // Multi nozzle diameter adaptive layer height: true when this layer takes part in adaptive merging and
     // carries no extrusions of its own, so the layer above must not be reported as unsupported.
 
-    // BBS multi-diameter adaptive layer height: the maximum Z span covered by any group-top patch.
-    virtual coordf_t        effective_print_height() const {
-        coordf_t h = this->height;
-        for (const LayerRegion *layerm : m_regions)
-            for (const AdaptiveMergePatch &patch : layerm->adaptive_merge_patches)
-                if (patch.group_top && patch.merged_height > h)
-                    h = patch.merged_height;
-        return h;
-    }
     // BBS multi-diameter adaptive layer height: true when this layer takes part in adaptive merging and
     // carries no extrusions of its own. What it would have printed either moved up into the group-top layer
     // or the group had nothing printable to begin with (a merged span that is internal void everywhere still

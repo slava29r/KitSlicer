@@ -971,12 +971,6 @@ static const t_config_enum_values s_keys_map_WipeTowerWallType{
 };
 CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(WipeTowerWallType)
 
-static const t_config_enum_values s_keys_map_SideScrapeFace = {
-    {"left_right", sssfLeftRight},
-    {"front_back", sssfFrontBack}
-};
-CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(SideScrapeFace)
-
 static const t_config_enum_values s_keys_map_ExtruderType = {
     { "Direct Drive",   etDirectDrive },
     { "Bowden",        etBowden }
@@ -1383,23 +1377,6 @@ MultiNozzleRackSlots build_multi_nozzle_rack_for_filaments(const ConfigBase &pri
     return rack;
 }
 
-int get_effective_ams_nozzle_idx(const ConfigBase &config)
-{
-    // The rack slot reserved for the AMS-fed hotend; -1 when the model has none.
-    const auto *ams_idx_opt = dynamic_cast<const ConfigOptionInts *>(config.option("ams_nozzle_idx"));
-    const int   ams_idx     = (ams_idx_opt != nullptr && !ams_idx_opt->values.empty()) ? ams_idx_opt->get_at(0) : -1;
-    if (ams_idx < 0)
-        return -1;
-    // Without an AMS connected every hotend, that one included, holds a single filament.
-    const auto *ams_count_opt = dynamic_cast<const ConfigOptionStrings *>(config.option("extruder_ams_count"));
-    if (ams_count_opt == nullptr)
-        return ams_idx;
-    for (const auto &extruder : get_extruder_ams_count(ams_count_opt->values))
-        for (const auto &slot : extruder)
-            if (slot.second > 0)
-                return ams_idx;
-    return -1;
-}
 
 bool is_single_ext_multi_nozzle(const ConfigBase &config)
 {
@@ -1637,11 +1614,6 @@ NozzleVolumeType convert_to_nvt_type(const std::string &variant_str) {
     return nvtHybrid;
 }
 
-bool multi_nozzle_diameter_mode_enabled(const ConfigOptionResolver &config)
-{
-    const auto *mode = config.option<ConfigOptionBool>("multi_nozzle_diameter_mode");
-    return mode != nullptr && mode->value;
-}
 
 const char *project_support_z_distance_key(const std::string &opt_key)
 {
@@ -1875,43 +1847,6 @@ double printer_scaling_factor(const ConfigBase &printer_config, double current_s
 {
     const auto *hotend_as_extruder = printer_config.option<ConfigOptionBool>("handle_hotend_as_extruder");
     return hotend_as_extruder != nullptr && hotend_as_extruder->value ? SCALING_FACTOR_INTERNAL_LARGE_PRINTER : current_scaling_factor;
-}
-
-double layer_grid_nozzle_diameter(const ConfigBase &config)
-{
-    const double primary = primary_nozzle_diameter(config);
-    if (! multi_nozzle_diameter_mode_enabled(config) || primary <= EPSILON)
-        return primary;
-
-    // The grid is pinned to the 0.2 nozzle even when the rack does not carry one: a rack without a 0.2 must
-    // still slice on the grid the 0.2 would need, or every band count rescales the moment one is mounted.
-    return 0.2;
-}
-
-int layer_grid_subdivision(const ConfigBase &config)
-{
-    if (!multi_nozzle_diameter_mode_enabled(config))
-        return 1;
-    const double primary = primary_nozzle_diameter(config);
-    const double anchor  = layer_grid_nozzle_diameter(config);
-    if (primary <= EPSILON || anchor <= EPSILON)
-        return 1;
-    // Integer ratio: a fractional one would leave band_size unable to divide the grid evenly.
-    return std::max(1, int(primary / anchor + 0.5));
-}
-
-double primary_nozzle_diameter(const ConfigBase &config)
-{
-    if (const auto *opt = config.option<ConfigOptionString>("printer_variant")) {
-        const double variant = string_to_double_decimal_point(opt->value.c_str());
-        if (variant > 0.0)
-            return variant;
-    }
-    if (const auto *diam = config.option<ConfigOptionFloats>("nozzle_diameter")) {
-        if (!diam->values.empty())
-            return diam->values.front();
-    }
-    return 0.0;
 }
 
 bool supports_multi_nozzle_diameter_mode(const ConfigBase &config)
@@ -12630,13 +12565,7 @@ void PrintConfigDef::init_extruder_option_keys()
         "wipe",
         "wipe_distance",
         "z_hop",
-        "z_hop_types"
-        "extruder_type", "nozzle_diameter", "default_nozzle_volume_type", "min_layer_height", "max_layer_height", "extruder_offset",
-        "extruder_printable_height", "nozzle_volume", "nozzle_type", "nozzle_flush_dataset",
-        "retraction_length", "z_hop", "z_hop_types", "travel_slope", "retract_lift_above", "retract_lift_below", "retract_lift_enforce", "retraction_speed", "deretraction_speed",
-        "retract_before_wipe", "retract_restart_extra", "retraction_minimum_travel", "wipe", "wipe_distance",
-        "retract_when_changing_layer", "retract_length_toolchange", "retract_restart_extra_toolchange", "extruder_colour",
-        "default_filament_profile","retraction_distances_when_cut","long_retractions_when_cut",
+        "z_hop_types",
         // Orca / CN3D: Volumetric Temperature Compensation per-hotend thermal model
         "vtc_heating_rate", "vtc_cooling_no_flow_rate", "vtc_cooling_flow_rate", "vtc_pid_overshoot", "vtc_settling_margin_s"
     };
@@ -16141,27 +16070,6 @@ void DynamicPrintConfig::update_diff_values_to_child_config(DynamicPrintConfig& 
     return;
 }
 
-// Multi nozzle diameter: the machine retraction_length belongs to the printer's own nozzle size, while one hotend
-// rack carries several sizes. Filament rows without their own filament_retraction_length take the length for the
-// size of the nozzle the filament is given. Ported from BambuStudio.
-static void apply_multi_nozzle_retraction_length(const DynamicPrintConfig &config, const ConfigOptionFloatsNullable &filament_retraction,
-                                                 ConfigOptionFloats &retraction)
-{
-    const auto *selected = config.option<ConfigOptionStrings>("filament_diameter_map");
-    if (selected == nullptr)
-        return;
-    const auto *self_index = config.option<ConfigOptionInts>("filament_self_index");
-    const bool  by_index   = self_index != nullptr && self_index->values.size() == retraction.values.size();
-    for (size_t row = 0; row < retraction.values.size() && row < filament_retraction.values.size(); ++row) {
-        if (! filament_retraction.is_nil(row))
-            continue;
-        const int filament_id = by_index ? self_index->values[row] : int(row) + 1;
-        if (filament_id < 1 || size_t(filament_id) > selected->values.size())
-            continue;
-        const std::string &diameter = selected->values[filament_id - 1];
-        if (diameter.empty() || diameter.find(';') != std::string::npos)
-            continue;
-        retraction.values[row] = multi_nozzle_retraction_length(string_to_double_decimal_point(diameter), retraction.values[row]);
 static void apply_multi_nozzle_retraction_length(const DynamicPrintConfig &config, const ConfigOptionFloatsNullable &filament_retraction,
                                                  ConfigOptionFloats &retraction)
 {

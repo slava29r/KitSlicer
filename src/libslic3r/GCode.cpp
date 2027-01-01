@@ -839,7 +839,6 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         // Multi nozzle diameter mode: the filament's own nozzle size, else the extruder's.
         const double outer_wall_nozzle = config.filament_diameter_map.values.empty() ? config.nozzle_diameter.get_at(extruder_id)
                                                                                     : nozzle_diameter_for_filament(config, filament_id + 1, false);
-        Flow outer_wall_flow = Flow(outer_wall_line_width, config.layer_height, outer_wall_nozzle);
         float  nozzle_diameter = float(config.nozzle_diameter.get_at(extruder_id));
         double layer_height    = config.layer_height.value;
         if (multi_nozzle_diameter_mode_enabled(print.full_print_config())) {
@@ -1209,9 +1208,6 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         // Logical nozzle grouping for this print (null on paths that don't populate it).
         auto group_result = gcodegen.m_print->get_layered_nozzle_group_result();
 
-        // nozzle_diameter has one entry per toolhead. A hotend rack changes nozzles on one toolhead, so it counts too.
-        bool is_nozzle_change = !tcr.nozzle_change_result.gcode.empty() &&
-                                (gcodegen.config().nozzle_diameter.size() > 1 || gcodegen.config().handle_hotend_as_extruder.value);
         // The multi-diameter tower changes the nozzle of one extruder as Bambu Studio does.
         bool is_nozzle_change = !tcr.nozzle_change_result.gcode.empty() &&
             (gcodegen.config().nozzle_diameter.size() > 1 || gcodegen.m_print->uses_rack_prime_tower());
@@ -1317,11 +1313,6 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         const LiftType auto_lift_type = lift_type_in_place(
             ZHopType(gcodegen.config().z_hop_types.get_at(gcodegen.get_filament_config_index((int)gcodegen.writer().filament()->id()))));
 
-        // BBS: should be placed before toolchange parsing. A nozzle change rams and retracts on its own, so the
-        // model retract stays short, unless the change only cools (idle travel) or switches the heater off: then
-        // the filament stays retracted through it.
-        const bool nc_cools_only = tcr.nozzle_change_result.zero_flush_idle_cooling || tcr.nozzle_change_result.heater_off_only;
-        std::string toolchange_retract_str = gcodegen.retract(tcr.is_tool_change && (!is_nozzle_change || nc_cools_only), false, auto_lift_type, true);
         // BBS: should be placed before toolchange parsing
         // Without ramming the filament stays retracted while the hotend cools, so the long retract happens here.
         std::string toolchange_retract_str = gcodegen.retract(tcr.is_tool_change && (!is_nozzle_change || nc_idle_cooling || nc_heater_off), false, auto_lift_type, true);
@@ -1341,41 +1332,6 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         // add nozzle change gcode into change filament gcode
         std::string nozzle_change_gcode_trans;
         if (is_nozzle_change) {
-            // Idle travel cooling and heater-off changes run with the part fan at full speed.
-            if (nc_cools_only)
-                nozzle_change_gcode_trans += "M106 S255\n";
-            // A heater-off change has no moves of its own.
-            if (!tcr.nozzle_change_result.heater_off_only) {
-            // move to start_pos before nozzle change
-            // Orca: travel_to() lifts to the object layer height to clear the print. That lift is
-            // needed when arriving from the model, but is a wasted full-height Z bounce when the
-            // nozzle already sits on the compacted tower, so travel at the compacted z instead.
-            const bool compact_intower_nc_travel = compacted_below_object
-                && (tcr.print_z - gcodegen.writer().get_position().z()) > EPSILON;
-            std::string start_pos_str;
-            start_pos_str = gcodegen.travel_to(wipe_tower_point_to_object_point(gcodegen, transform_wt_pt(tcr.nozzle_change_result.start_pos) + plate_origin_2d), erMixed,
-                "Move to nozzle change start pos", compact_intower_nc_travel ? z : DBL_MAX);
-            check_add_eol(start_pos_str);
-            nozzle_change_gcode_trans += start_pos_str;
-            // The nozzle-change wipe below carries no explicit z, so it would extrude at the object
-            // layer height and float above the compacted tower. Descend unless the travel stayed down.
-            if (!compact_intower_nc_travel && compacted_below_object) {
-                std::string nc_z_descend = gcodegen.writer().travel_to_z(z, "Descend to compacted wipe tower z (no sparse layers)");
-                check_add_eol(nc_z_descend);
-                nozzle_change_gcode_trans += nc_z_descend;
-            }
-            // Idle travel cooling extrudes nothing, so the filament stays retracted.
-            if (!tcr.nozzle_change_result.zero_flush_idle_cooling)
-                nozzle_change_gcode_trans += gcodegen.unretract();
-            }
-            nozzle_change_gcode_trans += transform_gcode(tcr.nozzle_change_result.gcode, tcr.nozzle_change_result.start_pos, wipe_tower_offset, wipe_tower_rotation);
-            if (!tcr.nozzle_change_result.heater_off_only) {
-            gcodegen.set_last_pos(wipe_tower_point_to_object_point(gcodegen, transform_wt_pt(tcr.nozzle_change_result.end_pos) + plate_origin_2d));
-            gcodegen.m_wipe.reset_path();
-            for (const Vec2f& wipe_pt : tcr.nozzle_change_result.wipe_path)
-                gcodegen.m_wipe.path.points.emplace_back(wipe_tower_point_to_object_point(gcodegen, transform_wt_pt(wipe_pt) + plate_origin_2d));
-            if (!tcr.nozzle_change_result.zero_flush_idle_cooling)
-                nozzle_change_gcode_trans += gcodegen.retract(tcr.is_tool_change, false, auto_lift_type, true);
             if (nc_idle_cooling || nc_heater_off)
                 nozzle_change_gcode_trans += "M106 S255\n";
             if (!nc_heater_off) {
@@ -1417,9 +1373,8 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         // Lift to the layer Z so the toolchange can't hit taller printed parts. Only a custom macro or
         // a switch to another physical extruder (whose firmware Tn may dock) can travel. The
         // compacted_below_object descent below brings Z back down once over the tower.
-        const bool extruder_changes = gcodegen.writer().filament() != nullptr
-            && gcodegen.writer().filament()->extruder_id() != unsigned(new_extruder_id);
-        const bool tool_may_travel  = !change_filament_gcode.empty() || extruder_changes;
+        const bool tool_may_travel = !change_filament_gcode.empty()
+            || (gcodegen.writer().filament() != nullptr && gcodegen.writer().filament()->extruder_id() != unsigned(new_extruder_id));
         std::string restore_layer_z_str;
         if (compacted_below_object && tool_may_travel && gcodegen.writer().get_position().z() < current_z - EPSILON) {
             restore_layer_z_str += gcodegen.writer().travel_to_z(current_z, "Restore layer Z before toolchange");
@@ -1655,7 +1610,7 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
 
         std::string toolchange_command;
         if (tcr.priming || (new_filament_id >= 0 && gcodegen.writer().need_toolchange(new_filament_id)))
-            // Orca: null-safe, layer-aware nozzle lookup — group_result may be null on
+            // Orca: null-safe, layer-aware nozzle lookup вЂ” group_result may be null on
             // non-multi-nozzle paths (the helper falls back to the extruder id).
             toolchange_command = gcodegen.writer().toolchange(new_filament_id,
                 nozzle_id_for_gcode_placeholder(group_result, new_filament_id, new_extruder_id, m_layer_idx));
@@ -1672,11 +1627,9 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         if (position_before_toolchange)
             gcodegen.synchronize_toolchange_position(*position_before_toolchange, toolchange_gcode_str);
 
-        // With no change G-code, the head is still over the part, or wherever the firmware's Tn left a
-        // new extruder, so travel to the tower before the first wipe line. A joined layer needs the
-        // travel even after the tower printed its wall first, to be over the start before it descends.
-        if (!tcr.priming && !need_travel_after_change_filament_gcode &&
-            (extruder_changes || (!is_nozzle_change && (!tcr.is_finish_first || joined_below_layer)))) {
+        // A joined layer descends to the tower layer below it. With no macro and no nozzle change
+        // nothing has moved the head off the part yet, so travel over the tower before that descent.
+        if (joined_below_layer && !need_travel_after_change_filament_gcode && !is_nozzle_change) {
             std::string start_pos_str = gcodegen.travel_to(wipe_tower_point_to_object_point(gcodegen, tool_change_start_pos + plate_origin_2d), erMixed, "Move to start pos");
             check_add_eol(start_pos_str);
             wipe_next_start_point_str = start_pos_str;
@@ -1690,9 +1643,8 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
                 wipe_next_start_point_str = start_pos_str;
             } else {
                 // BBS:change travel_path
-                // A tool-change macro may omit XY (or move only one axis).
-                // Preserve the known position for coordinates it does not emit.
-                Vec3f gcode_last_pos = gcodegen.writer().get_position().cast<float>();
+                // An axis the change G-code does not name in a G0 to G3 move is taken to be where it was.
+                Vec3f gcode_last_pos(static_cast<float>(position_before_change_gcode.x()), static_cast<float>(position_before_change_gcode.y()), 0.f);
                 GCodeProcessor::get_last_position_from_gcode(toolchange_gcode_str, gcode_last_pos);
                 Vec2f       gcode_last_pos2d{gcode_last_pos[0], gcode_last_pos[1]};
                 Point       gcode_last_pos2d_object = gcodegen.gcode_to_point(gcode_last_pos2d.cast<double>() + plate_origin_2d.cast<double>());
@@ -1731,7 +1683,7 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         // tower-interface (contact) pre-extrusion and for the PETG-with-filament-switcher case;
         // the pre-extrusion material itself is laid down here as extra unretract on the approach.
         // has_filament_switcher is a develop-only key read defensively from the full config (Orca
-        // does not carry it as a static PrintConfig member — same convention as
+        // does not carry it as a static PrintConfig member вЂ” same convention as
         // enable_filament_dynamic_map); no shipping profile sets it, so is_petg_pre_extrusion is
         // always false fleet-wide.
         const ConfigOptionBool* has_filament_switcher_opt = gcodegen.m_print->full_print_config().option<ConfigOptionBool>("has_filament_switcher");
@@ -1744,16 +1696,6 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
             extra_unretract = gcodegen.m_config.filament_tower_interface_pre_extrusion_length.get_at(tcr.new_tool);
         else if (is_petg_pre_extrusion)
             extra_unretract = 2.f;
-        // With the prime tower's diagonal side scrape the E deretract has to wait until after the scrape, while
-        // the Z unlift still comes first, so the scrape starts at the layer Z with the filament retracted.
-        std::string toolchange_unretract_str, side_scrape_unlift_str, side_scrape_deretract_str;
-        if (tcr.side_scrape) {
-            side_scrape_unlift_str    = gcodegen.writer().unlift();
-            side_scrape_deretract_str = gcodegen.unretract(extra_unretract, /*include_unlift=*/false);
-        } else {
-            toolchange_unretract_str = (extra_unretract > 0.f) ? gcodegen.unretract(extra_unretract) : gcodegen.unretract();
-            check_add_eol(toolchange_unretract_str);
-        }
         // Side scrape of the multi-diameter tower: the Z unlift still happens before the scrape, the deretract
         // after it, once the nozzle is over the tower side wall ([wipe_tower_deretract_gcode] in the tower G-code).
         std::string toolchange_unretract_str, side_scrape_deretract_str;
@@ -1801,10 +1743,7 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
             check_add_eol(start_filament_gcode_str);
         }
 
-        // With the side scrape, filament_start only carries the Z unlift; the E deretract comes through the
-        // [wipe_tower_deretract_gcode] placeholder after the scrape.
-        start_filament_gcode_str = start_filament_gcode_str + wipe_next_start_point_str +
-                                   (tcr.side_scrape ? side_scrape_unlift_str : toolchange_unretract_str);
+        start_filament_gcode_str = start_filament_gcode_str + wipe_next_start_point_str + toolchange_unretract_str;
 
         // Orca: the custom change_filament_gcode lifts to the object layer height and the unretract
         // de-hops back to it, so every tower extrusion emitted after it (purge moves, and the wall
@@ -1821,15 +1760,6 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         config.set_key_value("restore_layer_z_before_toolchange", new ConfigOptionString(restore_layer_z_str));
         config.set_key_value("change_filament_gcode", new ConfigOptionString(toolchange_gcode_str));
         config.set_key_value("filament_start_gcode", new ConfigOptionString(start_filament_gcode_str));
-        config.set_key_value("wipe_tower_deretract_gcode", new ConfigOptionString(tcr.side_scrape ? side_scrape_deretract_str : std::string()));
-        // The two side scrape Z placeholders. The tower computed the scrape against the Z it planned this layer
-        // at, which wipe_tower_no_sparse_layers replaces by a compacted, lower Z.
-        double scrape_z_top = tcr.print_z;
-        double scrape_z_low = tcr.side_scrape_z_low;
-        if (tcr.side_scrape) {
-            if (m_sparse_layers_skipped && m_layer_idx >= 0 && size_t(m_layer_idx) < m_compacted_tower_z.size()) {
-                // Compacted tower: descend the requested depth below the printed tower top, but stay above the
-                // brim chamfer flare at the tower base.
         if (tcr.side_scrape) {
             // The wipe tower computed the scrape against the Z it planned this layer at, which
             // wipe_tower_no_sparse_layers replaces by a compacted, much lower Z. Using the planned Z there would
@@ -1845,18 +1775,14 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
                                         compacted_tower_base_z() + double(tcr.side_scrape_min_height_above_base));
             }
             scrape_z_low = std::min(scrape_z_low, scrape_z_top);
-        }
-        config.set_key_value("wipe_tower_scrape_z_top", new ConfigOptionString(float_to_string_decimal_point(scrape_z_top, 3)));
-        config.set_key_value("wipe_tower_scrape_z_low", new ConfigOptionString(float_to_string_decimal_point(scrape_z_low, 3)));
             config.set_key_value("wipe_tower_deretract_gcode", new ConfigOptionString(side_scrape_deretract_str));
             config.set_key_value("wipe_tower_scrape_z_top", new ConfigOptionString(float_to_string_decimal_point(scrape_z_top, 3)));
             config.set_key_value("wipe_tower_scrape_z_low", new ConfigOptionString(float_to_string_decimal_point(scrape_z_low, 3)));
         }
         std::string tcr_gcode, tcr_escaped_gcode = gcodegen.placeholder_parser_process("tcr_rotated_gcode", tcr_rotated_gcode, new_filament_id, &config);
         unescape_string_cstyle(tcr_escaped_gcode, tcr_gcode);
-        gcode += tower_height_tag(gcodegen, tcr, tcr_gcode);
         gcode += tcr_gcode;
-        // Count the toolchange only when the emitted block really changed the tool —
+        // Count the toolchange only when the emitted block really changed the tool вЂ”
         // tower visits without a filament change must not advance the ordinal.
         if (custom_gcode_changes_tool(tcr_gcode, gcodegen.writer().toolchange_prefix(), new_filament_id))
             gcodegen.m_toolchange_count++;
@@ -2155,7 +2081,6 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
         if (toolchange_temp_override > 0) {
             // new_extruder_id is the incoming filament id; resolve its per-variant config column.
             size_t new_fi = gcodegen.get_filament_config_index(new_extruder_id);
-            int base_temp = (gcodegen.on_first_layer() || tcr.is_first_layer) ? gcodegen.config().nozzle_temperature_initial_layer.get_at(new_fi)
             int base_temp = gcodegen.filament_in_first_layer_phase((unsigned int) new_extruder_id) ? gcodegen.config().nozzle_temperature_initial_layer.get_at(new_fi)
                                                       : gcodegen.config().nozzle_temperature.get_at(new_fi);
             if (std::abs(tcr.print_z) < EPSILON || tcr.is_first_layer)
@@ -2407,16 +2332,6 @@ static std::vector<Vec2d> get_path_of_change_filament(const Print& print)
             }
         }
         return gcode_out;
-    }
-
-    double WipeTowerIntegration::compacted_tower_base_z() const
-    {
-        // The accumulation in compute_compacted_wipe_tower_z() stays at its start until the first layer that
-        // really prints a tower, so the first raised entry is the print z of that layer.
-        for (float z : m_compacted_tower_z)
-            if (z > float(m_print_config->z_offset.value) + float(EPSILON))
-                return z;
-        return 0.;
     }
 
     std::string WipeTowerIntegration::prime(GCode &gcodegen)
@@ -2750,7 +2665,6 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
     size_t idx_brim_band = 0;
     const auto &brim_bands = object.belt_brim_prologue();   // ordered by ascending print_z
     const LayerToPrint* last_extrusion_layer = nullptr;
-    size_t last_extrusion_layer_idx = size_t(-1);
     size_t last_extrusion_layer_idx = 0;
     // Multi-diameter (after Bambu Studio 2.9.2): a merged first band leaves its lower grid layers empty on
     // purpose and extrudes on the band top, so the first actual extrusion is validated instead of layer 0.
@@ -2804,12 +2718,6 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
             --idx_brim_band;
         }
 
-        // Multi nozzle diameter: a step swallowed by the bands above it carries no extrusions on purpose. It gets
-        // no G-code layer, so nothing (prime tower, skirt, fan or Z moves) is laid at its Z.
-        if (layer_to_print.object_layer != nullptr && layer_to_print.support_layer == nullptr && layer_to_print.belt_brim_band == nullptr &&
-            layer_to_print.object_layer->is_adaptive_merged_out())
-            continue;
-
         layer_to_print.original_object = &object;
         layers_to_print.push_back(layer_to_print);
 
@@ -2821,21 +2729,11 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
         // first layer may result in skirt/brim in the air and maybe other issues.
         // Skip this check for belt printers.  The shear transform tilts the
         // model so the first horizontal layer plane intersects only a thin
-        // sliver of the model (width ≈ first_layer_height / shear_factor).
+        // sliver of the model (width в‰€ first_layer_height / shear_factor).
         // This sliver is often narrower than the nozzle diameter, producing
-        // zero perimeters and an empty first layer — which is expected, not
+        // zero perimeters and an empty first layer вЂ” which is expected, not
         // an error.  In global shear mode the object may also start above
         // Z=0 on the tilted belt surface.
-        // Multi nozzle diameter: a planned first band intentionally leaves its physical layers empty up to its
-        // group top, where the layer 0 contour is extruded at the band's full height.
-        if (layers_to_print.size() == 1u) {
-            const bool has_adaptive_first_band = std::any_of(object.layers().begin(), object.layers().end(), [](const Layer *layer) {
-                return std::any_of(layer->regions().begin(), layer->regions().end(), [](const LayerRegion *region) {
-                    return std::any_of(region->adaptive_merge_patches.begin(), region->adaptive_merge_patches.end(),
-                                       [](const AdaptiveMergePatch &patch) { return patch.group_top && patch.bottom_idx == 0 && !patch.area().empty(); });
-                });
-            });
-            if (!has_extrusions && !skip_empty_first_layer && !has_adaptive_first_band)
         if (layers_to_print.size() == 1u && !multi_diameter) {
             if (!has_extrusions && !skip_empty_first_layer)
                 throw Slic3r::SlicingError(_(L("One object has an empty first layer and can't be printed. Please Cut the bottom or enable supports.")), object.id().id);
@@ -2873,21 +2771,11 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
                 }
                 extra_gap = std::max(extra_gap, object.config().raft_contact_distance.value);
             }
-            // Multi nozzle diameter: use the Z span this printed layer actually covers. On a band's group top the
-            // core is extruded at the band's height, so the merged-out layers below carry no extrusions on purpose.
             double maximal_print_z = (last_extrusion_layer ? last_extrusion_layer->print_z() : 0.)
-                + (has_extruder_layer_heights(object) ?
-                   layer_to_print.layer()->effective_print_height() : layer_to_print.layer()->height)
+                + layer_to_print.layer()->height
                 + std::max(0., extra_gap);
             // Negative support_contact_z is not taken into account, it can result in false positives in cases
 
-            // A gap made up only of layers merged into a band above them is not a real gap.
-            bool merged_out_in_between = false;
-            if (last_extrusion_layer_idx != size_t(-1) && last_extrusion_layer_idx + 2 <= layers_to_print.size() - 1) {
-                merged_out_in_between = true;
-                for (size_t idx = last_extrusion_layer_idx + 1; idx + 1 < layers_to_print.size(); ++idx) {
-                    const Layer *in_between = layers_to_print[idx].object_layer;
-                    if (in_between == nullptr || !in_between->is_adaptive_merged_out()) {
             // Multi-diameter: the Z span above may still be too short when the band top prints something else
             // than the merged core (a bridge keeps its own layer height). A gap made up exclusively of
             // merged-out layers is covered by the merged extrusion of a band top above them, not a real gap.
@@ -2903,10 +2791,9 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
                 }
             }
 
-            if (has_extrusions && layer_to_print.print_z() > maximal_print_z + 2. * EPSILON && !merged_out_in_between) {
             if (has_extrusions && layer_to_print.print_z() > maximal_print_z + 2. * EPSILON && ! merged_out_in_between) {
                 // Belt printers: a *leading* empty range (no prior extrusion layer, so the
-                // gap starts at Z=0) is not a floating object — it is just the belt lead-in.
+                // gap starts at Z=0) is not a floating object вЂ” it is just the belt lead-in.
                 // The part rests on the conveyor as it advances, so the first material can
                 // legitimately appear well above Z=0. This empty-layer check assumes a fixed
                 // bed, where material with nothing below it is unprintable; that assumption
@@ -2921,7 +2808,6 @@ std::vector<GCode::LayerToPrint> GCode::collect_layers_to_print(const PrintObjec
         }
         // Remember last layer with extrusions.
         if (has_extrusions) {
-            last_extrusion_layer     = &layers_to_print.back();
             last_extrusion_layer = &layers_to_print.back();
             last_extrusion_layer_idx = layers_to_print.size() - 1;
         }
@@ -6628,32 +6514,6 @@ namespace Skirt {
     // one filament, as Orca does on single nozzle prints. The choice is remembered per print_z because
     // generate_skirt() asks once per extruder of the layer. Ported from BambuStudio.
     static std::map<unsigned int, std::pair<size_t, size_t>> make_skirt_loops_multi_diameter(
-        const Print                       &print,
-        const ExtrusionEntityCollection   &skirt,
-        const LayerTools                  &layer_tools,
-        std::vector<coordf_t>             &skirt_done,
-        std::pair<coordf_t, unsigned int> &choice)
-    {
-        std::map<unsigned int, std::pair<size_t, size_t>> out;
-        const bool has_skirt_or_draft_shield = print.has_skirt() || print.has_infinite_skirt();
-        if (! has_skirt_or_draft_shield || skirt.entities.empty() || ! layer_tools.has_skirt || layer_tools.extruders.empty())
-            return out;
-        const size_t n_loops = skirt.entities.size();
-        if (! skirt_done.empty() && std::abs(skirt_done.back() - layer_tools.print_z) < EPSILON) {
-            // Decided on an earlier extruder pass of this layer.
-            if (std::abs(choice.first - layer_tools.print_z) < EPSILON)
-                out[choice.second] = std::pair<size_t, size_t>(0, n_loops);
-            return out;
-        }
-        if (skirt_done.size() >= (size_t)print.config().skirt_height.value && ! print.has_infinite_skirt())
-            return out;
-        const coordf_t last_z = skirt_done.empty() ? 0. : skirt_done.back();
-        if (layer_tools.print_z < last_z + EPSILON)
-            return out;
-    // Multi-diameter mode (after Bambu Studio): the skirt layer height is the Z step since the previous skirt layer,
-    // so only a filament whose nozzle can extrude that step may print it. The filament of the previous skirt layer
-    // is kept when it qualifies, otherwise every layer would switch to whatever filament happens to open it.
-    static std::map<unsigned int, std::pair<size_t, size_t>> make_skirt_loops_multi_diameter(
         const Print                     &print,
         const ExtrusionEntityCollection &skirt,
         const LayerTools                &layer_tools,
@@ -6676,7 +6536,6 @@ namespace Skirt {
         unsigned int tallest        = (unsigned int)-1;
         double       tallest_height = 0.;
         for (unsigned int filament : layer_tools.extruders) {
-            const double nozzle = nozzle_diameter_for_filament(print.config(), int(filament + 1), false);
             const double nozzle = nozzle_diameter_for_filament(print.config(), filament + 1);
             if (nozzle < EPSILON)
                 continue;
@@ -6690,7 +6549,6 @@ namespace Skirt {
                 }
                 continue;
             }
-            if (chosen == (unsigned int)-1 || filament == choice.second)
             if (chosen == (unsigned int)-1 || filament == last_filament)
                 chosen = filament;
         }
@@ -6699,13 +6557,6 @@ namespace Skirt {
             // Otherwise it is too tall for some of them, and waiting would only widen that gap, so the tallest
             // of those prints it now, clamped to its max height at extrusion time.
             if (tallest == (unsigned int)-1)
-                return out;
-            chosen = tallest;
-        }
-        out[chosen] = std::pair<size_t, size_t>(0, n_loops);
-        skirt_done.emplace_back(layer_tools.print_z);
-        choice = { layer_tools.print_z, chosen };
-        return out;
                 return skirt_loops_per_extruder_out;
             chosen = tallest;
         }
@@ -6832,23 +6683,15 @@ std::string GCode::generate_skirt(const Print &print,
         const LayerTools &layer_tools,
         const Layer& layer,
         unsigned int extruder_id,
-        std::vector<coordf_t> &skirt_done,
-        std::pair<coordf_t, unsigned int> &multi_diameter_choice)
+        std::vector<coordf_t> &skirt_done)
 {
     
-    bool first_layer = layer.is_first_printed_layer();
-    const bool multi_diameter = print.uses_multiple_nozzle_diameters();
+    bool first_layer = (layer.id() == 0 && abs(layer.bottom_z()) < EPSILON);
     std::string gcode;
     // Extrude skirt at the print_z of the raft layers and normal object layers
     // not at the print_z of the interlaced support material layers.
     // Map from extruder ID to <begin, end> index of skirt loops to be extruded with that extruder.
     std::map<unsigned int, std::pair<size_t, size_t>> skirt_loops_per_extruder;
-    if (multi_diameter)
-        skirt_loops_per_extruder = Skirt::make_skirt_loops_multi_diameter(print, skirt, layer_tools, skirt_done, multi_diameter_choice);
-    else
-        skirt_loops_per_extruder = first_layer ?
-            Skirt::make_skirt_loops_per_extruder_1st_layer(print, skirt, layer_tools, skirt_done) :
-            Skirt::make_skirt_loops_per_extruder_other_layers(print, skirt, layer_tools, skirt_done);
     const bool multi_diameter = print.uses_multiple_nozzle_diameters();
     if (multi_diameter) {
         const size_t group_idx = size_t(&skirt_done - m_skirt_group_done.data());
@@ -6878,14 +6721,6 @@ std::string GCode::generate_skirt(const Print &print,
 
         m_avoid_crossing_perimeters.use_external_mp();
         float skirt_height = float(skirt_done.back() - (skirt_done.size() == 1 ? 0. : skirt_done[skirt_done.size() - 2]));
-        Flow  layer_skirt_flow = print.skirt_flow();
-        if (multi_diameter) {
-            // The nozzle printing this skirt layer sets the width, and a step taller than it can print is laid at its
-            // max height, leaving a gap below rather than overflowing.
-            layer_skirt_flow = print.skirt_flow_for_filament(extruder_id + 1);
-            skirt_height = std::min(skirt_height, float(adaptive_layer_height_range(layer_skirt_flow.nozzle_diameter()).max_height));
-        }
-        layer_skirt_flow = layer_skirt_flow.with_height(skirt_height);
         // A step taller than every nozzle on this layer is printed at the nozzle's max height, leaving a gap below.
         if (multi_diameter)
             if (const double nozzle = nozzle_diameter_for_filament(print.config(), extruder_id + 1); nozzle > EPSILON)
@@ -6893,7 +6728,7 @@ std::string GCode::generate_skirt(const Print &print,
         Flow layer_skirt_flow = (multi_diameter ? print.skirt_flow(extruder_id + 1) : print.skirt_flow()).with_height(skirt_height);
         double mm3_per_mm = layer_skirt_flow.mm3_per_mm();
         // Decide where to start looping:
-        // - If it’s the first layer or if we do NOT want a single-wall skirt/draft shield,
+        // - If itвЂ™s the first layer or if we do NOT want a single-wall skirt/draft shield,
         //   start from loops.first (all loops).
         // - Otherwise, if single_loop_draft_shield == true (and not the first layer),
         //   start from loops.second - 1 (just one loop).
@@ -6910,19 +6745,16 @@ std::string GCode::generate_skirt(const Print &print,
                 if (multi_diameter)
                     path.width = layer_skirt_flow.width();
                 path.mm3_per_mm = mm3_per_mm;
-                // Multi nozzle diameter: the width the line really has on this nozzle.
-                if (multi_diameter)
-                    path.width = layer_skirt_flow.width();
             }
 
-            //FIXME using the support_speed of the 1st object printed.
+            // _extrude() prints skirt paths at the support speed.
             if (first_layer && i==loops.first) {
                 //set skirt start point location
                 const Point desired_start_point = Skirt::find_start_point(loop, skirt_start_angle);
-                gcode += this->extrude_loop(loop, "skirt", NOZZLE_CONFIG(support_speed), {}, &desired_start_point);
+                gcode += this->extrude_loop(loop, "skirt", -1., {}, &desired_start_point);
             }
             else
-                gcode += this->extrude_loop(loop, "skirt", NOZZLE_CONFIG(support_speed));
+                gcode += this->extrude_loop(loop, "skirt");
 
             // If we only want a single wall on non-first layers, break now
             if (!first_layer && print.m_config.single_loop_draft_shield) {
@@ -6969,8 +6801,7 @@ std::string GCode::generate_object_skirt_group(const Print &print,
     object_skirt_tools.has_skirt  = true;
 
     return generate_skirt(print, print.skirt_brim_groups()[group_idx].skirt, Point(0, 0), object.config().skirt_start_angle,
-                          object_skirt_tools, layer, extruder_id, m_skirt_group_done[group_idx],
-                          m_skirt_group_multi_diameter_choice[group_idx]);
+                          object_skirt_tools, layer, extruder_id, m_skirt_group_done[group_idx]);
 }
 
 std::string GCode::generate_object_brim(
@@ -7624,7 +7455,6 @@ LayerResult GCode::process_layer(
     auto is_object_brim_layer = [multi_diameter, first_layer](const Layer *object_layer) {
         return multi_diameter ? object_layer != nullptr && object_layer->is_first_printed_layer() : first_layer;
     };
-    bool                 first_layer   = (layer.id() == 0 && abs(layer.bottom_z()) < EPSILON);
     // Multi-diameter: the layers up to the top of the highest bed-contact band print first layer extrusions.
     const bool           first_layer_phase = first_layer || (m_multi_diameter_first_band_z > 0. && print_z <= m_multi_diameter_first_band_z + EPSILON);
     m_writer.set_is_first_layer(first_layer_phase);
@@ -8593,8 +8423,6 @@ LayerResult GCode::process_layer(
         return this->emit_belt_brim_bands(print, layers, single_object_instance_idx, extruder_id);
     };
 
-    for (unsigned int extruder_id : layer_extruders)
-    {
     auto emit_combined_skirts = [this, &print, &layer_tools, &layer, &gcode](unsigned int extruder_id) {
         if (print.config().skirt_type == stCombined && !print.skirt_brim_groups().empty()) {
             for (size_t group_idx = 0; group_idx < print.skirt_brim_groups().size(); ++group_idx) {
@@ -8603,8 +8431,7 @@ LayerResult GCode::process_layer(
                     continue;
 
                 std::string skirt_gcode = generate_skirt(print, group.skirt, Point(0, 0), layer.object()->config().skirt_start_angle,
-                                                          layer_tools, layer, extruder_id, m_skirt_group_done[group_idx],
-                                                          m_skirt_group_multi_diameter_choice[group_idx]);
+                                                          layer_tools, layer, extruder_id, m_skirt_group_done[group_idx]);
                 gcode += std::move(skirt_gcode);
             }
         }
@@ -11330,13 +11157,8 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
     // layer-id check, so behavior is bit-identical to the pre-feature path.
     // A belt brim apron band has no Layer of its own, so it publishes its Z
     // through m_belt_brim_z instead; without that the plane would be probed at
-    // Z=0 and the apron mis-classified for fan and speed.
-    const Vec3d path_point_mm{
-        unscale<double>(path.first_point().x()),
-        unscale<double>(path.first_point().y()),
-        m_layer ? m_layer->print_z : (m_belt_brim_z ? *m_belt_brim_z : 0.0)
-    };
-    const bool path_on_first_layer = this->on_first_layer(path_point_mm);
+    const Vec3d path_point_mm = path_slicing_point(path);
+    bool path_on_first_layer = this->on_first_layer(path_point_mm);
 
     const int wave_nozzle_temp = m_config.wave_overhang_nozzle_temp.value;
     if (path.wave_overhang && wave_nozzle_temp >= 150 && m_wave_temp_tool < 0 && m_writer.filament() != nullptr) {
@@ -11345,8 +11167,7 @@ std::string GCode::_extrude_piece(const ExtrusionPath &path, const std::string &
                                                   : m_config.nozzle_temperature.get_at(tool_id);
         m_wave_temp_tool = tool_id;
         gcode += m_writer.set_temperature(wave_nozzle_temp, false, tool_id);
-    const Vec3d path_point_mm = path_slicing_point(path);
-    bool path_on_first_layer = this->on_first_layer(path_point_mm);
+    }
     // Multi-diameter: a merged first band is emitted above the first grid layer, but its extrusion height
     // reaches back to the bed, which makes it a first layer path.
     if (m_config.multi_nozzle_diameter_mode.value && m_layer != nullptr && !m_config.belt_printer.value)
@@ -13555,17 +13376,6 @@ std::string GCode::set_extruder(unsigned int new_filament_id, double print_z, bo
         gcode += set_filament_pressure_advance(new_filament_id,
             imex_pem_tool_for((int) new_filament_id, m_imex_parallel_mode, m_config.physical_extruder_map));
 
-        // Same suppression as the long multi-extruder path: at print-start in IMEX
-        // parallel modes the user's mode_gcode + machine_start_gcode is responsible
-        // for tool selection, so the slicer's bare T<n> would be a duplicate. Mid-
-        // print toolchanges (count > 1) emit normally — Print::validate() blocks
-        // multi-color in configurations where mid-print T<n> wouldn't make sense
-        // (see imex_multicolor_block_reason).
-        const std::string toolchange_command = m_writer.toolchange(new_filament_id, new_extruder_id);
-        if (!imex_suppresses_bare_toolchange(m_imex_parallel_mode, m_toolchange_count))
-            gcode += toolchange_command;
-        if (Extruder *fil = m_writer.filament())
-            fil->set_config_index((int)get_filament_config_index((int)fil->id()));
         if (position_before_toolchange)
             this->synchronize_toolchange_position(*position_before_toolchange, gcode);
         return gcode;

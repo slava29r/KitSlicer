@@ -1503,6 +1503,8 @@ static MultiNozzleSupportCombo multi_nozzle_support_combo(const DynamicPrintConf
             break;
     }
     return combo;
+}
+
 // Bambu Studio: two filament_nozzle_map values put the same filaments in the AMS group of a rack printer.
 static bool same_ams_grouping(const std::vector<int> &old_map, const std::vector<int> &new_map, int ams_idx)
 {

@@ -88,6 +88,10 @@
 			"sub_path": "filament/fdm_filament_template_direct_dual_e3d.json"
 		},
 		{
+			"name": "fdm_h3c_filament",
+			"sub_path": "filament/fdm_h3c_filament.json"
+		},
+		{
 			"name": "fdm_filament_template_p3c",
 			"sub_path": "filament/fdm_filament_template_p3c.json"
 		},
@@ -450,6 +454,8 @@
 		{
 			"name": "Generic TPU for AMS @BBL H3C",
 			"sub_path": "filament/Generic TPU for AMS @BBL H3C.json"
+		},
+		{
 			"name": "fdm_filament_template_p3c_tpu285",
 			"sub_path": "filament/fdm_filament_template_p3c_tpu285.json"
 		},
@@ -1228,6 +1234,8 @@
 		{
 			"name": "Generic TPU @BBL H3C 0.8 nozzle",
 			"sub_path": "filament/Generic TPU @BBL H3C 0.8 nozzle.json"
+		},
+		{
 			"name": "Generic TPU(2.85mm) @base",
 			"sub_path": "filament/Generic TPU(2.85mm) @base.json"
 		},
@@ -10140,6 +10148,10 @@
 	],
 	"process_list": [
 		{
+			"name": "fdm_h3c_process",
+			"sub_path": "process/fdm_h3c_process.json"
+		},
+		{
 			"name": "fdm_process_bbl_p3c_common",
 			"sub_path": "process/fdm_process_bbl_p3c_common.json"
 		},
@@ -10162,6 +10174,8 @@
 		{
 			"name": "fdm_h3c_tpu285_process",
 			"sub_path": "process/fdm_h3c_tpu285_process.json"
+		},
+		{
 			"name": "fdm_process_bbl_p3c_0_2_common",
 			"sub_path": "process/fdm_process_bbl_p3c_0_2_common.json"
 		},

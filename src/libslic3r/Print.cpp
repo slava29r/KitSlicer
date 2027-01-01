@@ -915,12 +915,6 @@ void Print::append_wipe_tower_extruder(std::vector<unsigned int> &extruders) con
     }
 }
 
-bool Print::uses_multiple_nozzle_diameters() const
-{
-    // Sliced straight at the one nozzle's band height, every layer is already what that nozzle prints.
-    return multi_nozzle_diameter_mode_enabled(m_full_print_config) && m_single_diameter_layering_nozzle <= EPSILON;
-}
-
 std::vector<unsigned int> Print::printed_filaments() const
 {
     // Objects, supports, a chosen brim filament and a chosen prime tower filament. Custom tool changes do not
@@ -1025,7 +1019,6 @@ double Print::max_allowed_layer_height() const
 {
     double nozzle_diameter_max = 0.;
     for (unsigned int extruder_id : this->extruders())
-        nozzle_diameter_max = std::max(nozzle_diameter_max, nozzle_diameter_for_filament(m_config, int(extruder_id) + 1, false));
         nozzle_diameter_max = std::max(nozzle_diameter_max, m_config.multi_nozzle_diameter_mode.value ?
             double(nozzle_diameter_for_filament(m_config, extruder_id + 1)) : m_config.nozzle_diameter.get_at(extruder_id));
     return nozzle_diameter_max;
@@ -2086,17 +2079,6 @@ void Print::validate_compacted_wipe_tower_clearance() const
         }
     }
     if (zones.empty())
-    // Travel end-points were dropped above because travels normally reach a bit further out than the
-    // walls. The side scrape is the one travel that has to be accounted for: it descends alongside the
-    // wall, so the nozzle really does occupy that ring at tower height. Grow the deposited hull by it.
-    Polygon tower_hull = Geometry::convex_hull(tower_pts);
-    if (const double side_scrape_margin = prime_tower_side_scrape_margin(m_config); side_scrape_margin > 0.) {
-        const Polygons grown = offset(tower_hull, float(scaled(side_scrape_margin)));
-        if (! grown.empty())
-            tower_hull = grown.front();
-    }
-    const CompactedTowerZone zone = compacted_wipe_tower_zone(m_config, tower_hull);
-    if (zone.empty())
         return;
 
     // Independent towers end at different heights, so a taller tower is an obstacle to a lower one
@@ -2918,6 +2900,8 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
                                          nozzles, MAXIMUM_EXTRUDER_NUMBER);
             err.opt_key = "lane_feeds";
             return err;
+        }
+    }
     if (multi_nozzle_diameter_mode_enabled(m_full_print_config)) {
         if (const std::string error = validate_multi_nozzle_selections(m_full_print_config, extruders); !error.empty())
             return {error};
@@ -3815,7 +3799,6 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
 		double min_nozzle_diameter = std::numeric_limits<double>::max();
 		double max_nozzle_diameter = 0;
 		for (unsigned int extruder_id : extruders) {
-			double dmr = nozzle_diameter_for_filament(m_config, extruder_id + 1, filament_map_assigns_tools());
 			double dmr = m_config.multi_nozzle_diameter_mode.value ? double(nozzle_diameter_for_filament(m_config, extruder_id + 1)) :
                 m_config.nozzle_diameter.get_at(extruder_id);
 			min_nozzle_diameter = std::min(min_nozzle_diameter, dmr);
@@ -3943,7 +3926,6 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
                 return {L("Layer height cannot exceed nozzle diameter."), object, "initial_layer_print_height"};
 
             // validate layer_height
-            double layer_height = extruder_layer_height_grid(m_config, object->config().layer_height.value, layer_filaments);
             double layer_height = object_slicing_params.to_base_layer_height(object->config().layer_height.value);
             if (layer_height > min_nozzle_diameter)
                 return {L("Layer height cannot exceed nozzle diameter."), object, "layer_height"};
@@ -3971,8 +3953,6 @@ StringObjectException Print::validate(std::vector<StringObjectException> *warnin
             for (const PrintRegion &region : object->all_regions()) {
                 const auto &bridge_width_opt = region.config().bridge_line_width;
                 for (FlowRole bridge_role : { frPerimeter, frInfill, frSolidInfill, frTopSolidInfill }) {
-                    const double nozzle_diameter = nozzle_diameter_for_filament(m_config, region.extruder(bridge_role), this->filament_map_assigns_tools());
-                    const double bridge_width    = bridge_width_opt.get_abs_value(nozzle_diameter);
                     const double nozzle_diameter = nozzle_diameter_for_filament(m_config, region.extruder(bridge_role), this->is_BBL_printer());
                     const double bridge_width    = m_config.multi_nozzle_diameter_mode.value ?
                         Flow::extrusion_width_for_nozzle(bridge_width_opt, float(primary_nozzle_diameter(m_full_print_config)), float(nozzle_diameter), true) :

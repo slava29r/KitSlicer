@@ -688,8 +688,6 @@ private:
     void discover_horizontal_shells();
     void combine_infill();
     // Multi nozzle diameter adaptive layer height.
-    void compute_adaptive_merge_groups();
-    void combine_adaptive_infill();
     void _generate_support_material();
     FillAdaptive::RegionOctrees prepare_adaptive_infill_data(
         const std::vector<std::pair<const Surface*, const Layer*>>& surfaces_w_layer) const;
@@ -1161,7 +1159,6 @@ public:
     // Multi-diameter mode: the print is sliced on the fine layer grid and merged per nozzle. As Bambu Studio, a
     // plate whose filaments all print with one nozzle diameter is sliced straight at that nozzle's band height
     // (see single_diameter_layering_nozzle()), so it never needs the merge.
-    bool                uses_multiple_nozzle_diameters() const;
     // Multi-diameter mode: 0-based filaments the plate prints with (objects, supports, brim, prime tower).
     std::vector<unsigned int> printed_filaments() const;
     // Multi-diameter mode: the one nozzle diameter of a plate whose filaments all share it, 0 otherwise.

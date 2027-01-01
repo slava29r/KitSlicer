@@ -123,10 +123,6 @@ public:
         bool heater_off_only{false};
         float precool_target_temp{0};
         int precool_filament_id{-1};
-        // Set by the multi-diameter tower only (Bambu Studio's nozzle change without ramming): the idle hotend
-        // cools during a travel, or its heater is only switched off and the nozzle does not visit the tower.
-        bool zero_flush_idle_cooling{false};
-        bool heater_off_only{false};
     };
 
 	struct ToolChangeResult
@@ -190,18 +186,6 @@ public:
         float side_scrape_min_height_above_base = 0.f; // keep this far above the tower's first layer
 
         bool               is_contact = false;
-        // True when this tool change emitted a diagonal side scrape, so GCode::append_tcr moves the
-        // E deretract to after the scrape (via the [wipe_tower_deretract_gcode] placeholder). For the
-        // scrape case start_pos / tool_change_start_pos are set to the scrape start (see tool_change_new).
-        bool               side_scrape = false;
-        // Where the scrape descends to. The wipe tower generator only knows the Z it planned the layer
-        // at, while wipe_tower_no_sparse_layers prints the layer at a compacted, much lower Z. The two
-        // scrape Z values are therefore emitted as [wipe_tower_scrape_z_top] / [wipe_tower_scrape_z_low]
-        // placeholders and GCode::append_tcr resolves them from the fields below:
-        // z_low for the uncompacted tower, depth plus min_height_above_base for the compacted one.
-        float              side_scrape_z_low = 0.f;                 // lowest scrape Z in the planned layer frame
-        float              side_scrape_depth = 0.f;                 // requested descent below the tower top
-        float              side_scrape_min_height_above_base = 0.f; // keep this far above the tower's first layer
         NozzleChangeResult nozzle_change_result;
 
         // Orca: folded into a later, thicker layer, so the emitter drops it. Set by the tower, so

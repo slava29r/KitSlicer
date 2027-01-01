@@ -713,12 +713,6 @@ enum CounterboreHoleBridgingOption {
     chbNone, chbBridges, chbFilled
 };
 
-// Pair of opposite prime tower walls the side scrape runs on.
-enum SideScrapeFace : int {
-    sssfLeftRight = 0,
-    sssfFrontBack
-};
-
  enum WipeTowerWallType {
      wtwRectangle = 0,
      wtwCone,
@@ -1034,7 +1028,6 @@ CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(CounterboreHoleBridgingOption)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(PrintHostType)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(AuthorizationType)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(WipeTowerWallType)
-CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(SideScrapeFace)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(PerimeterGeneratorType)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(TangoNarrowSpaces)
 CONFIG_OPTION_ENUM_DECLARE_STATIC_MAPS(TangoSmallAreas)
@@ -2207,8 +2200,6 @@ PRINT_CONFIG_CLASS_DEFINE_VIRTUAL(
     ((ConfigOptionStrings,             filament_diameter_map))
     ((ConfigOptionBool,                multi_nozzle_diameter_mode))
     ((ConfigOptionInts,                filament_nozzle_map))
-    // Multi nozzle diameter mode (H3C): per-filament chosen nozzle diameter ("" = not chosen).
-    ((ConfigOptionStrings,             filament_diameter_map))
     ((ConfigOptionInts,                filament_map_2)) //used for multi nozzle, map filament to the index identified by extruder+nozzle_volume_type
     //((ConfigOptionInts,                filament_extruder_id))
     ((ConfigOptionStrings,             filament_extruder_variant))
@@ -2648,17 +2639,6 @@ PRINT_CONFIG_CLASS_DERIVED_DEFINE(
     ((ConfigOptionPercent,            wipe_tower_extra_spacing))
     ((ConfigOptionFloat,              wipe_tower_max_purge_speed))
     ((ConfigOptionBools,              filament_idle_travel_cooling_enabled))
-    ((ConfigOptionPercent,            prime_tower_tail_speed_factor))
-    ((ConfigOptionFloat,              prime_tower_tail_slowdown_volume))
-    ((ConfigOptionFloat,              prime_tower_acceleration))
-    ((ConfigOptionBool,               prime_tower_side_scrape))
-    ((ConfigOptionEnum<SideScrapeFace>, prime_tower_side_scrape_face))
-    ((ConfigOptionFloat,              prime_tower_side_scrape_length))
-    ((ConfigOptionFloat,              prime_tower_side_scrape_height))
-    ((ConfigOptionFloat,              prime_tower_side_scrape_speed))
-    ((ConfigOptionFloat,              prime_tower_side_scrape_wall_gap))
-    ((ConfigOptionFloat,              prime_tower_side_scrape_point_spacing))
-    ((ConfigOptionFloat,              prime_tower_side_scrape_along_length))
     ((ConfigOptionEnum<WipeTowerWallType>,    wipe_tower_wall_type))
     ((ConfigOptionFloat,              wipe_tower_extra_rib_length))
     ((ConfigOptionFloat,              wipe_tower_rib_width))

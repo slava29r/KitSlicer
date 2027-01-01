@@ -498,6 +498,7 @@ std::vector<Layer::PurgeInnerWall> Layer::purge_inner_walls() const
             result.push_back({region, std::move(wall)});
         }
     return result;
+}
 // Multi-diameter mode: every region generates its own perimeters, following its adaptive merge plan
 // (PrintObject::compute_adaptive_merge_groups()). Regions are not merged into shared perimeter passes:
 // a shared pass could only honor the merge plan of its front region.
